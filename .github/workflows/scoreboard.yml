@@ -27,7 +27,7 @@ jobs:
       - name: Fetch roster and build board
         run: |
           mkdir site
-          cp index.html board.css site/
+          cp index.html board.css moments.js site/
           python3 sync_scores.py --output site/scores.js
       - uses: actions/upload-pages-artifact@v4
         with:

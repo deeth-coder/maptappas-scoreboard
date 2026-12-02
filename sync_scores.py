@@ -12,6 +12,27 @@ from urllib.request import Request, urlopen
 ENDPOINT = "https://us-central1-jjexperiment-12af6.cloudfunctions.net/getPublicProfile"
 
 
+def extract_rounds(game):
+    """Prefer detailed round data, with older summary rows as a fallback."""
+    rounds = {}
+    for key in ("rounds", "roundData"):
+        for entry in game.get(key) or []:
+            if not isinstance(entry, dict):
+                continue
+            number = entry.get("round", entry.get("roundNumber"))
+            place = entry.get("cityName") or entry.get("targetCity") or rounds.get(number, {}).get("place", "")
+            points = entry.get("score")
+            if (type(number) is not int or not 1 <= number <= 5
+                    or not isinstance(place, str)
+                    or type(points) not in (int, float) or not 0 <= points <= 100):
+                continue
+            rounds[number] = {"number": number, "place": place.strip(), "points": points}
+            distance = entry.get("distance")
+            if type(distance) in (int, float) and math.isfinite(distance) and distance >= 0:
+                rounds[number]["km"] = round(distance)
+    return [rounds[n] for n in sorted(rounds)]
+
+
 def daily_scores(profile, nickname):
     result = profile.get("result", {})
     if not result.get("success"):
@@ -28,7 +49,7 @@ def daily_scores(profile, nickname):
         if (type(score) not in (int, float) or not math.isfinite(score)
                 or not 0 <= score <= 1000 or date.fromisoformat(day).isoformat() != day):
             raise ValueError(f"{nickname}: unexpected result on {day}")
-        rows.append({"player": user.get("nickname") or nickname, "date": day, "score": score})
+        rows.append({"player": user.get("nickname") or nickname, "date": day, "score": score, "rounds": extract_rounds(game)})
     return rows
 
 

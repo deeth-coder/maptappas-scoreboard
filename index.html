@@ -23,7 +23,7 @@ const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
 const avg=a=>a.length?mean(a).toFixed(1):'—';
 const hist=(p,days)=>days.map(d=>score[d][p]).filter(Number.isFinite);
 const panel=document.querySelector('#view'), nav=document.querySelector('nav');
-const modes=['Standings','Player history','Rivalries','Practice'];
+const modes=['Standings','Player history','Rivalries','Practice','Moments'];
 let customPeriod=14;let mode=0,day=last,period=1,player=0,rival=1,windowSize=30,detail=last,duelDay=last;
 function options(a,current){return a.map(([v,t])=>'<option value="'+v+'" '+(v===current?'selected':'')+'>'+t+'</option>').join('')}
 function select(id,title,items,current){return '<label>'+title+' <select id="'+id+'">'+options(items,current)+'</select></label>'}
@@ -94,8 +94,7 @@ function game(){
  listen('pin','input',e=>{guess=+e.target.value;document.getElementById('angle').textContent=lat(guess)});
  listen('submit','click',()=>{if(locked){round++;guess=0;locked=false}else{total+=Math.max(0,Math.round(100-Math.abs(answer-guess)*2));locked=true}game();document.getElementById(locked?'submit':round===3?'again':'pin').focus()});
 }
-function render(){nav.innerHTML=modes.map((v,i)=>'<button aria-pressed="'+(i===mode)+'">'+v+'</button>').join('');[...nav.children].forEach((b,i)=>b.onclick=()=>{mode=i;render();nav.children[i].focus()});[club,profile,duels,game][mode]()}
+function render(){nav.innerHTML=modes.map((v,i)=>'<button aria-pressed="'+(i===mode)+'">'+v+'</button>').join('');[...nav.children].forEach((b,i)=>b.onclick=()=>{mode=i;render();nav.children[i].focus()});[club,profile,duels,game,moments][mode]()}
 document.querySelector('#members').textContent=players.length+' players';
 document.querySelector('#synced').textContent='Synced '+new Date(data.updated_at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles',timeZoneName:'short'});
-render();
-</script></body></html>
+</script><script src="moments.js"></script><script>render();</script></body></html>

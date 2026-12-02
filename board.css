@@ -22,3 +22,6 @@ h2{font-size:clamp(24px,3vw,31px)}.colhead{border-bottom:1px solid var(--rule);m
 footer{gap:16px;flex-wrap:wrap}footer strong{font-size:17px}select,button{min-height:42px}
 @media(max-width:740px){.layout{grid-template-columns:1fr}.layout aside{margin-top:0}.days{grid-template-columns:repeat(auto-fit,minmax(52px,1fr))}nav{gap:16px}.headmeta{gap:10px}.headmeta span{display:none}.daily{gap:10px}.hero:after{right:-35%}header{min-height:66px}.bigscore small{font-size:11px}}
 @media(max-width:400px){nav{gap:12px}nav button{font-size:14px}.daily{align-items:start;flex-direction:column}.bigscore{text-align:left}.bigscore b,.bigscore small{display:inline-block;margin-right:8px}}
+.moment{padding:16px 0;border-top:1px solid var(--rule)}
+.moment summary{cursor:pointer}.moment summary small{color:var(--sea)}.moment h3{margin:6px 0;font-size:24px}.receipts{margin:12px 0 0;background:#e9eee5;padding:8px 14px;border-radius:6px}.receipts>div{display:grid;grid-template-columns:1fr auto auto;align-items:baseline;gap:12px;padding:5px 0}.receipts strong{font-variant-numeric:tabular-nums}.receipts small{text-align:right}
+@media(max-width:500px){.receipts>div{grid-template-columns:1fr auto}.receipts small{grid-column:1/-1;text-align:left}.moment summary small{font-size:12px}}

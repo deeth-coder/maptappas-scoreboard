@@ -27,8 +27,15 @@ jobs:
           python3 sync_scores.py --output site/scores.js
           python3 - <<'PY'
           import json
+          import os
           from pathlib import Path
           snapshot = json.loads(Path('site/scores.js').read_text().split(' = ', 1)[1])
+          page = Path('site/index.html')
+          html = page.read_text()
+          for asset in ('board.css', 'atlas/replay.js', 'moments.js', 'scores.js'):
+              version = os.environ['GITHUB_RUN_ID'] if asset == 'scores.js' else os.environ['GITHUB_SHA']
+              html = html.replace('"' + asset + '"', '"' + asset + '?v=' + version + '"')
+          page.write_text(html)
           Path('site/revision.json').write_text(json.dumps(snapshot['updated_at']))
           PY
       - uses: actions/upload-pages-artifact@v4

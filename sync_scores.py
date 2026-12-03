@@ -26,7 +26,15 @@ def extract_rounds(game):
                     or not isinstance(place, str)
                     or type(points) not in (int, float) or not 0 <= points <= 100):
                 continue
-            rounds[number] = {"number": number, "place": place.strip(), "points": points}
+            saved = rounds.setdefault(number, {})
+            saved.update(number=number, place=place.strip(), points=points)
+            for label, prefixes in (("pin", ("guess", "user")), ("target", ("city",))):
+                for prefix in prefixes:
+                    lat, lon = entry.get(prefix + "Lat"), entry.get(prefix + "Lng")
+                    if (type(lat) in (float, int) and -90 <= lat <= 90
+                            and type(lon) in (float, int) and -180 <= lon <= 180):
+                        saved[label] = [round(lat, 3), round(lon, 3)]
+                        break
             distance = entry.get("distance")
             if type(distance) in (int, float) and math.isfinite(distance) and distance >= 0:
                 rounds[number]["km"] = round(distance)

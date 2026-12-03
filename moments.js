@@ -52,13 +52,63 @@ function moments() {
   const roughest = [...places.values()].filter(place=>place.misses)
     .sort((a,b)=>b.misses-a.misses || a.points/a.plays-b.points/b.plays || a.name.localeCompare(b.name));
   const cards = momentsList.map(({pin,moment},i)=>'<details class="moment" '+(i===0?'open':'')+'><summary><small>'+moment.type+' · '+date((Date.parse(pin.day)-firstDay)/dayMillis,true)+' · Round '+pin.number+'</small><h3>'+moment.line+'</h3><span>'+escapeText(pin.place || 'Unlabeled target')+'</span></summary><div class="receipts">'+pin.taps.map(tap=>'<div><span>'+escapeText(tap.player)+'</span><strong>'+tap.points+' / 100</strong><small>'+(Number.isFinite(tap.km)?tap.km.toLocaleString()+' km away':'')+'</small></div>').join('')+'</div></details>').join('');
+  const detours = farthestPins(cutoff,today);
   panel.innerHTML=hero('Club moments','The group chat receipts','One pin, same puzzle. See who found it, who took a detour, and which places stumped the club.')+
     '<section class="row">'+select('momentPeriod','Period',[[7,'7 days'],[30,'30 days'],[N,'Season']],momentPeriod)+
     '<label>Show <select id="momentFilter">'+['All moments','Lone ranger','Wrong exit','Group detour'].map(type=>'<option '+(type===momentFilter?'selected':'')+'>'+type+'</option>').join('')+'</select></label><label><input id="spoilers" type="checkbox" '+(revealToday?'checked':'')+'> Reveal today’s locations</label></section>'+
     '<div class="layout"><section><h2>Round callouts</h2><p class="strap">At least three friends played. A hit is 85+ points and a miss is 65 or below.</p>'+ (cards||'<div class="box">No qualifying callouts in this selection. Try a longer period or another category.</div>')+
     '</section><aside><h2>Most missed places</h2><p class="strap">Named targets played by at least two friends. Ranked by total misses, then lowest average.</p>'+
-    (roughest.slice(0,5).map(place=>'<div class="noteline"><h3>'+escapeText(place.name)+'</h3></div><small>'+place.misses+' misses / '+place.plays+' taps · '+(place.points/place.plays).toFixed(1)+' avg.</small>').join('')||'<p>No misses in this period.</p>')+'</aside></div>';
+    (roughest.slice(0,5).map(place=>'<div class="noteline"><h3>'+escapeText(place.name)+'</h3></div><small>'+place.misses+' misses / '+place.plays+' taps · '+(place.points/place.plays).toFixed(1)+' avg.</small>').join('')||'<p>No misses in this period.</p>')+'</aside></div>'+detourBoard(detours);
+  panel.querySelectorAll('[data-copy-detour]').forEach(button=>{
+    button.addEventListener('click',async()=>{
+      const line = detourLine(detours[Number(button.dataset.copyDetour)]);
+      try {
+        await navigator.clipboard.writeText(line);
+        button.textContent='Copied';
+      } catch {
+        window.prompt('Copy this round for the group chat',line);
+      }
+    });
+  });
   choose('momentPeriod',v=>momentPeriod=v);
   listen('momentFilter','change',e=>{momentFilter=e.target.value;moments();document.querySelector('#momentFilter').focus()});
   listen('spoilers','change',e=>{revealToday=e.target.checked;moments();document.querySelector('#spoilers').focus()});
+}
+
+function farthestPins(cutoff, today) {
+  const records = new Map();
+  for (const game of data.scores) {
+    if (game.date < cutoff || (!revealToday && game.date >= today)) continue;
+    for (const round of game.rounds || []) {
+      if (!Number.isFinite(round.km) || round.km <= 0) continue;
+      const previous = records.get(game.player);
+      if (!previous || round.km > previous.round.km)
+        records.set(game.player, {player:game.player, day:game.date, round});
+    }
+  }
+  return [...records.values()].sort((a,b)=>b.round.km-a.round.km);
+}
+
+function mapLink(coords, label) {
+  if (!Array.isArray(coords) || coords.length !== 2 || !coords.every(Number.isFinite)) return '';
+  const [lat, lon] = coords;
+  return '<a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat='+lat+'&amp;mlon='+lon+'#map=5/'+lat+'/'+lon+'">'+label+'</a>';
+}
+
+function detourLine(record) {
+  const {player, round, day} = record;
+  const target = round.place ? 'The target was '+round.place+'. ' : '';
+  const pin = round.pin ? ' The pin landed at '+Math.abs(round.pin[0]).toFixed(2)+'°'+(round.pin[0]<0?'S':'N')+', '+Math.abs(round.pin[1]).toFixed(2)+'°'+(round.pin[1]<0?'W':'E')+'.' : '';
+  return target+player+' missed by '+round.km.toLocaleString('en-US')+' km.'+pin+' '+round.points+'/100 · '+day+' · Round '+round.number;
+}
+
+function detourBoard(records) {
+  const cards = records.map((record,i)=>{
+    const {player,round,day} = record;
+    return '<details class="moment" '+(i===0?'open':'')+'><summary><b>'+escapeText(player)+'</b> · '+round.km.toLocaleString('en-US')+' km off</summary>'+
+      '<p class="strap">'+escapeText(detourLine(record))+'</p><div class="row">'+mapLink(round.pin,'See the guess')+mapLink(round.target,'See the target')+
+      '<button type="button" data-copy-detour="'+i+'">Copy for the group chat</button></div></details>';
+  }).join('');
+  return '<section><h2>Longest detours</h2><p class="strap">Each friend’s farthest recorded miss in this period.</p>'+
+    (cards||'<p>No recorded miss distances for this period.</p>')+'</section>';
 }

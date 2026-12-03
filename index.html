@@ -110,7 +110,7 @@ async function checkForScores(){
  if(checking || document.hidden || location.protocol==='file:')return;
  checking=true;
  try{
-  const marker=await fetch('revision.json',{cache:'no-store'});
+  const marker=await fetch('revision.json?minute='+Math.floor(Date.now()/60000),{cache:'no-store'});
   if(!marker.ok)return;
   const revision=await marker.json();
   if(revision<=data.updated_at)return;
@@ -139,4 +139,5 @@ async function checkForScores(){
 }
 setInterval(checkForScores,60000);
 document.addEventListener('visibilitychange',checkForScores);
+window.addEventListener('pageshow',checkForScores);
 </script><script src="moments.js"></script><script>render();</script></body></html>

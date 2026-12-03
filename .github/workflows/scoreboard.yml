@@ -1,7 +1,9 @@
 name: Refresh club scores
 on:
   schedule:
-    - cron: '17 21 * * *'
+    - cron: '7,22,37,52 6-10 * * *'
+      timezone: America/Los_Angeles
+    - cron: '17 11-21 * * *'
       timezone: America/Los_Angeles
   workflow_dispatch:
   push:
@@ -9,28 +11,52 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: clubhouse-pages
   cancel-in-progress: false
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
       - name: Fetch roster and build board
         run: |
           mkdir site
           cp index.html board.css moments.js site/
           python3 sync_scores.py --output site/scores.js
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          snapshot = json.loads(Path('site/scores.js').read_text().split(' = ', 1)[1])
+          Path('site/revision.json').write_text(json.dumps(snapshot['updated_at']))
+          PY
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Wait for GitHub to list the uploaded Pages artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for delay in 2 4 8 16 32; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == "github-pages" and .expired == false) | .id' | grep -q .; then
+              exit 0
+            fi
+            sleep "$delay"
+          done
+          exit 1
       - id: deploy
         uses: actions/deploy-pages@v4

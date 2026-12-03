@@ -3,19 +3,24 @@
 </style><link rel="stylesheet" href="board.css"></head><body><main><header><strong><span class="mark" aria-hidden="true">◎</span> Maptappas</strong><div class="headmeta"><span id="members"></span><a href="https://maptap.gg/" target="_blank" rel="noopener">Play MapTap ↗</a></div></header><nav aria-label="Club views"></nav><div id="view"></div><footer><strong>Maptappas</strong><small id="synced"></small></footer></main>
 <script src="scores.js"></script>
 <script>
-const data=window.clubData;
-const escapeText=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const players=data.players.map(escapeText);
+let data,players,firstDay,last,N,score;
 const dayMillis=86400000;
+const escapeText=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function loadClub(snapshot){
+ data=snapshot;
+players=data.players.map(escapeText);
 const dates=data.scores.map(row=>Date.parse(row.date));
 const syncDay=Date.parse(new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Los_Angeles'}).format(new Date(data.updated_at)));
-const firstDay=dates.reduce((min,day)=>Math.min(min,day),syncDay);
-const last=(dates.reduce((max,day)=>Math.max(max,day),syncDay)-firstDay)/dayMillis, N=last+1;
-const score=Array.from({length:N},()=>players.map(()=>null));
+firstDay=dates.reduce((min,day)=>Math.min(min,day),syncDay);
+last=(dates.reduce((max,day)=>Math.max(max,day),syncDay)-firstDay)/dayMillis;
+N=last+1;
+score=Array.from({length:N},()=>players.map(()=>null));
 for(const row of data.scores){
  const column=data.players.indexOf(row.player);
  if(column>=0)score[(Date.parse(row.date)-firstDay)/dayMillis][column]=row.score;
 }
+}
+loadClub(window.clubData);
 const puzzleDate=d=>new Date(firstDay+d*dayMillis);
 const date=(d,year=false)=>puzzleDate(d).toLocaleDateString('en-US',{month:'short',day:'numeric',...(year?{year:'numeric'}:{}),timeZone:'UTC'});
 const seq=(end,len)=>Array.from({length:Math.min(len,end+1)},(_,i)=>Math.max(0,end-len+1)+i);
@@ -95,6 +100,43 @@ function game(){
  listen('submit','click',()=>{if(locked){round++;guess=0;locked=false}else{total+=Math.max(0,Math.round(100-Math.abs(answer-guess)*2));locked=true}game();document.getElementById(locked?'submit':round===3?'again':'pin').focus()});
 }
 function render(){nav.innerHTML=modes.map((v,i)=>'<button aria-pressed="'+(i===mode)+'">'+v+'</button>').join('');[...nav.children].forEach((b,i)=>b.onclick=()=>{mode=i;render();nav.children[i].focus()});[club,profile,duels,game,moments][mode]()}
+function showSync(){
 document.querySelector('#members').textContent=players.length+' players';
 document.querySelector('#synced').textContent='Synced '+new Date(data.updated_at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles',timeZoneName:'short'});
+ }
+showSync();
+let checking=false;
+async function checkForScores(){
+ if(checking || document.hidden || location.protocol==='file:')return;
+ checking=true;
+ try{
+  const marker=await fetch('revision.json',{cache:'no-store'});
+  if(!marker.ok)return;
+  const revision=await marker.json();
+  if(revision<=data.updated_at)return;
+  const res=await fetch('scores.js?rev='+encodeURIComponent(revision),{cache:'no-store'});
+  if(!res.ok)return;
+  const raw=await res.text(), prefix='window.clubData = ';
+  if(!raw.startsWith(prefix))return;
+  const next=JSON.parse(raw.slice(prefix.length));
+  if(next.updated_at!==revision)return;
+  const oldFirst=firstDay,oldLast=last, oldN=N, oldPlayers=players;
+  loadClub(next);
+  const offset=(oldFirst-firstDay)/dayMillis;
+  const shift=d=>Math.max(0,Math.min(last,d+offset));
+  day=day===oldLast?last:shift(day);
+  detail=detail===oldLast?last:shift(detail);
+  duelDay=shift(duelDay);
+  if(period===oldN)period=N;
+  if(windowSize===oldN)windowSize=N;
+  if(momentPeriod===oldN)momentPeriod=N;
+  player=Math.max(0,players.indexOf(oldPlayers[player]));
+  rival=Math.max(0,players.indexOf(oldPlayers[rival]));
+  showSync();
+  if(mode!==3)render();
+ }catch{ /* Keep the displayed results on a failed or incomplete refresh. */ }
+ finally{checking=false}
+}
+setInterval(checkForScores,60000);
+document.addEventListener('visibilitychange',checkForScores);
 </script><script src="moments.js"></script><script>render();</script></body></html>

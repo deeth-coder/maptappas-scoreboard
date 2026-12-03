@@ -29,7 +29,7 @@ const avg=a=>a.length?mean(a).toFixed(1):'—';
 const hist=(p,days)=>days.map(d=>score[d][p]).filter(Number.isFinite);
 const panel=document.querySelector('#view'), nav=document.querySelector('nav');
 const modes=['Standings','Player history','Rivalries','Practice','Moments'];
-let customPeriod=14;let mode=0,day=last,period=1,player=0,rival=1,windowSize=30,detail=last,duelDay=last;
+let customPeriod=14;let mode=location.hash==='#globe'?4:0,day=last,period=1,player=0,rival=1,windowSize=30,detail=last,duelDay=last;
 function options(a,current){return a.map(([v,t])=>'<option value="'+v+'" '+(v===current?'selected':'')+'>'+t+'</option>').join('')}
 function select(id,title,items,current){return '<label>'+title+' <select id="'+id+'">'+options(items,current)+'</select></label>'}
 function listen(id,event,fn){document.getElementById(id).addEventListener(event,fn)}
@@ -55,9 +55,10 @@ function club(){
  (period===0?'<p class="replay"><label>Trailing days <input id="customDays" type="number" min="1" max="'+N+'" value="'+customPeriod+'"></label></p>':'')+
  '<div class="colhead"><span>Rank / Player</span><span>'+(period===1?'Score':'Average')+'</span></div>'+tableRows+
  '<div class="replaybar"><label for="day">Puzzle replay <strong>'+date(day)+'</strong></label><input id="day" type="range" min="0" max="'+last+'" value="'+day+'"><div class="labels"><small>'+date(0)+'</small><small>'+date(last)+'</small></div></div></section>'+
- '<aside><h2>Club notebook</h2><div class="noteline"><h3>Full house</h3><b>'+played.length+' / '+players.length+'</b></div><div class="progress"><i style="width:'+100*played.length/players.length+'%"></i></div><p class="strap">'+(played.length===players.length?'Everyone played this puzzle.':'Still to play · '+daily.filter(r=>!r.n).map(r=>r.name).join(', '))+'</p>'+
+ '<aside><h2>Club notebook</h2><button id="openAtlas">Explore the globe</button><div class="noteline"><h3>Full house</h3><b>'+played.length+' / '+players.length+'</b></div><div class="progress"><i style="width:'+100*played.length/players.length+'%"></i></div><p class="strap">'+(played.length===players.length?'Everyone played this puzzle.':'Still to play · '+daily.filter(r=>!r.n).map(r=>r.name).join(', '))+'</p>'+
  '<div class="noteline"><h3>Weekly high</h3><b>'+(week[0]?.v??'—')+'</b></div><small>'+(week[0]?players[week[0].p]+' · '+date(week[0].d):'No scores this week')+'</small>'+
  '<div class="noteline"><h3>Weekly low</h3><b>'+(week.at(-1)?.v??'—')+'</b></div><small>'+(week.length?players[week.at(-1).p]+' · '+date(week.at(-1).d):'No scores this week')+'</small></aside></div>';
+ listen('openAtlas','click',()=>{mode=4;render();document.getElementById('roundAtlas').scrollIntoView()});
  choose('period',v=>period=v);if(period===0)listen('customDays','change',e=>{customPeriod=Math.min(N,Math.max(1,Math.round(+e.target.value||1)));render();document.getElementById('customDays').focus()});listen('day','change',e=>{day=+e.target.value;render();document.getElementById('day').focus()});
  panel.querySelectorAll('[data-player]').forEach(b=>b.onclick=()=>openProfile(+b.dataset.player,day));
 }
@@ -99,7 +100,7 @@ function game(){
  listen('pin','input',e=>{guess=+e.target.value;document.getElementById('angle').textContent=lat(guess)});
  listen('submit','click',()=>{if(locked){round++;guess=0;locked=false}else{total+=Math.max(0,Math.round(100-Math.abs(answer-guess)*2));locked=true}game();document.getElementById(locked?'submit':round===3?'again':'pin').focus()});
 }
-function render(){nav.innerHTML=modes.map((v,i)=>'<button aria-pressed="'+(i===mode)+'">'+v+'</button>').join('');[...nav.children].forEach((b,i)=>b.onclick=()=>{mode=i;render();nav.children[i].focus()});[club,profile,duels,game,moments][mode]()}
+function render(){stopFlight();nav.innerHTML=modes.map((v,i)=>'<button aria-pressed="'+(i===mode)+'">'+v+'</button>').join('');[...nav.children].forEach((b,i)=>b.onclick=()=>{mode=i;render();nav.children[i].focus()});[club,profile,duels,game,moments][mode]()}
 function showSync(){
 document.querySelector('#members').textContent=players.length+' players';
 document.querySelector('#synced').textContent='Synced '+new Date(data.updated_at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles',timeZoneName:'short'});
@@ -140,4 +141,4 @@ async function checkForScores(){
 setInterval(checkForScores,60000);
 document.addEventListener('visibilitychange',checkForScores);
 window.addEventListener('pageshow',checkForScores);
-</script><script src="moments.js"></script><script>render();</script></body></html>
+</script><script src="atlas/d3.min.js"></script><script src="atlas/land.js"></script><script src="atlas/replay.js"></script><script src="moments.js"></script><script>render();</script></body></html>

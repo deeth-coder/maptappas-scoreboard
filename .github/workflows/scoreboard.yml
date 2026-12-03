@@ -23,7 +23,7 @@ jobs:
       - name: Fetch roster and build board
         run: |
           mkdir site
-          cp index.html board.css moments.js site/
+          cp -R index.html board.css moments.js atlas site/
           python3 sync_scores.py --output site/scores.js
           python3 - <<'PY'
           import json

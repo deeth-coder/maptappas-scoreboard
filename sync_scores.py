@@ -35,6 +35,9 @@ def extract_rounds(game):
                             and type(lon) in (float, int) and -180 <= lon <= 180):
                         saved[label] = [round(lat, 3), round(lon, 3)]
                         break
+            milliseconds = entry.get("timeSpent")
+            if type(milliseconds) in (int, float) and math.isfinite(milliseconds) and milliseconds > 0:
+                saved["ms"] = milliseconds
             distance = entry.get("distance")
             if type(distance) in (int, float) and math.isfinite(distance) and distance >= 0:
                 rounds[number]["km"] = round(distance)

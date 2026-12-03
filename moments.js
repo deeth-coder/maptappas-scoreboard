@@ -5,7 +5,7 @@ let momentFilter = 'All moments';
 let momentPeriod = N;
 let revealToday = false;
 
-function sharedPins() {
+function roundPins() {
   const byPuzzle = new Map();
   for (const game of data.scores) {
     for (const round of game.rounds || []) {
@@ -13,10 +13,11 @@ function sharedPins() {
       if (!byPuzzle.has(key)) byPuzzle.set(key, {day: game.date, number: round.number, names: new Set(), taps: []});
       const pin = byPuzzle.get(key);
       if (round.place) pin.names.add(round.place);
-      pin.taps.push({player: game.player, points: round.points, km: round.km});
+      if (round.target) pin.target = round.target;
+      pin.taps.push({player: game.player, points: round.points, km: round.km, pin:round.pin, ms:round.ms});
     }
   }
-  return [...byPuzzle.values()].filter(pin => pin.taps.length >= 2 && pin.names.size <= 1).map(pin => ({
+  return [...byPuzzle.values()].filter(pin => pin.names.size <= 1).map(pin => ({
     ...pin, place: [...pin.names][0] || '', taps: pin.taps.sort((a,b) => b.points - a.points)
   }));
 }
@@ -36,7 +37,8 @@ function momentFor(pin) {
 function moments() {
   const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Los_Angeles'}).format(new Date());
   const cutoff = puzzleDate(Math.max(0,last-momentPeriod+1)).toISOString().slice(0,10);
-  const pins = sharedPins().filter(pin => pin.day >= cutoff && (revealToday || pin.day < today));
+  const allPins = roundPins().filter(pin => pin.day >= cutoff && (revealToday || pin.day < today));
+  const pins = allPins.filter(pin=>pin.taps.length>=2);
   const momentsList = pins.map(pin => ({pin, moment:momentFor(pin)}))
     .filter(({moment})=>moment && (momentFilter==='All moments' || moment.type===momentFilter))
     .sort((a,b)=>b.pin.day.localeCompare(a.pin.day) || b.pin.number-a.pin.number);
@@ -56,9 +58,18 @@ function moments() {
   panel.innerHTML=hero('Club moments','The group chat receipts','One pin, same puzzle. See who found it, who took a detour, and which places stumped the club.')+
     '<section class="row">'+select('momentPeriod','Period',[[7,'7 days'],[30,'30 days'],[N,'Season']],momentPeriod)+
     '<label>Show <select id="momentFilter">'+['All moments','Lone ranger','Wrong exit','Group detour'].map(type=>'<option '+(type===momentFilter?'selected':'')+'>'+type+'</option>').join('')+'</select></label><label><input id="spoilers" type="checkbox" '+(revealToday?'checked':'')+'> Reveal today’s locations</label></section>'+
-    '<div class="layout"><section><h2>Round callouts</h2><p class="strap">At least three friends played. A hit is 85+ points and a miss is 65 or below.</p>'+ (cards||'<div class="box">No qualifying callouts in this selection. Try a longer period or another category.</div>')+
+    '<section id="roundAtlas"></section><div class="layout"><section><h2>Round callouts</h2><p class="strap">At least three friends played. A hit is 85+ points and a miss is 65 or below.</p>'+ (cards||'<div class="box">No qualifying callouts in this selection. Try a longer period or another category.</div>')+
     '</section><aside><h2>Most missed places</h2><p class="strap">Named targets played by at least two friends. Ranked by total misses, then lowest average.</p>'+
     (roughest.slice(0,5).map(place=>'<div class="noteline"><h3>'+escapeText(place.name)+'</h3></div><small>'+place.misses+' misses / '+place.plays+' taps · '+(place.points/place.plays).toFixed(1)+' avg.</small>').join('')||'<p>No misses in this period.</p>')+'</aside></div>'+detourBoard(detours);
+  renderAtlas(allPins);
+  panel.querySelectorAll('[data-globe-detour]').forEach(b=>b.onclick=()=>{
+    const r=detours[Number(b.dataset.globeDetour)];
+    replayCategory='rounds';replayKey=r.day+'/'+r.round.number;
+    renderAtlas(allPins);
+    document.querySelector('#roundAtlas').scrollIntoView({block:'start'});
+    const btn=[...document.querySelectorAll('.pinControls button')].find(el=>el.textContent===r.player);
+    if(btn){btn.click();btn.focus({preventScroll:true})}
+  });
   panel.querySelectorAll('[data-copy-detour]').forEach(button=>{
     button.addEventListener('click',async()=>{
       const line = detourLine(detours[Number(button.dataset.copyDetour)]);
@@ -89,12 +100,6 @@ function farthestPins(cutoff, today) {
   return [...records.values()].sort((a,b)=>b.round.km-a.round.km);
 }
 
-function mapLink(coords, label) {
-  if (!Array.isArray(coords) || coords.length !== 2 || !coords.every(Number.isFinite)) return '';
-  const [lat, lon] = coords;
-  return '<a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat='+lat+'&amp;mlon='+lon+'#map=5/'+lat+'/'+lon+'">'+label+'</a>';
-}
-
 function detourLine(record) {
   const {player, round, day} = record;
   const target = round.place ? 'The target was '+round.place+'. ' : '';
@@ -106,7 +111,7 @@ function detourBoard(records) {
   const cards = records.map((record,i)=>{
     const {player,round,day} = record;
     return '<details class="moment" '+(i===0?'open':'')+'><summary><b>'+escapeText(player)+'</b> · '+round.km.toLocaleString('en-US')+' km off</summary>'+
-      '<p class="strap">'+escapeText(detourLine(record))+'</p><div class="row">'+mapLink(round.pin,'See the guess')+mapLink(round.target,'See the target')+
+      '<p class="strap">'+escapeText(detourLine(record))+'</p><div class="row">'+'<button data-globe-detour="'+i+'">Replay on globe</button>'+
       '<button type="button" data-copy-detour="'+i+'">Copy for the group chat</button></div></details>';
   }).join('');
   return '<section><h2>Longest detours</h2><p class="strap">Each friend’s farthest recorded miss in this period.</p>'+

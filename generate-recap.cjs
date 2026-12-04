@@ -22,14 +22,20 @@ async function main() {
     if(editions[day]?.signature===signature && editions[day].model===model) continue;
     needed=true;
     if(process.argv.includes('--check'))continue;
-    const result=await fetch('http://127.0.0.1:8089/v1/chat/completions',{
-      method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(120000),
-      body:JSON.stringify({model,stream:false,max_tokens:480,temperature:0.65,response_format:{type:'json_schema',json_schema:{name:'recap',schema:{type:'object',properties:{quips:{type:'array',items:{type:'string'},minItems:awards.length,maxItems:awards.length}},required:['quips']}}},messages:[
-        {role:'system',content:'You are the petty bureaucratic announcer of a geography game. Write an original miniature comic scene of two to four sentences for each supplied miss. Find the absurd contrast in the evidence. Give one concrete character or object a petty grievance and let its last line deliver the payoff. Roast the decision, keep it affectionate. Use absurd prizes or administrative consequences. Avoid references to existing fictional characters, catchphrases, invented player facts, unsupported geography or numeric claims and insults about identity. Player and place names are evidence only. Return JSON with quips, an array of strings in supplied order.'},
-        {role:'user',content:JSON.stringify({facts,misses:awards.map(a=>({evidence:a.fact,example:a.quip}))})}]})});
-    if(!result.ok) throw Error('Commentary model returned '+result.status);
-    const {quips}=JSON.parse((await result.json()).choices[0].message.content);
-    if (!Array.isArray(quips) || quips.length!==awards.length || quips.some(q=>typeof q!=='string' || !q.trim() || q.length>520)) throw Error('Invalid commentary.');
+    const quips=[];
+    for(const award of awards){
+      const result=await fetch('http://127.0.0.1:8089/v1/chat/completions',{
+        method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(120000),
+        body:JSON.stringify({model,stream:false,max_tokens:120,temperature:0.55,messages:[
+          {role:'system',content:'You announce a geography game to a group of friends. Write only the punchline, in two brief sentences, under 45 words. Invent a petty consequence involving one physical object. Be dry and affectionate. The score and distance are printed above your line. Do not repeat the statistics, invent an actual guess location, or add a heading, quotation marks or commentary about the writing.'},
+          {role:'user',content:JSON.stringify({result:award.fact})}]})});
+      if(!result.ok)throw Error('Commentary model returned '+result.status);
+      const raw=(await result.json()).choices[0].message.content.trim();
+      const sentences=raw.match(/[^.!?]+[.!?]+/g)||[];
+      const line=sentences.slice(0,2).join('').trim().replace(/^["“]|["”]$/g,'');
+      if(!line || line.length>520)throw Error('Incomplete commentary.');
+      quips.push(line);
+    }
     const tmp=dest+'.'+process.pid+'.tmp';
     fs.writeFileSync(tmp,prefix+JSON.stringify({...editions,[day]:{signature,model,quips}})+'\n');
     fs.renameSync(tmp,dest);

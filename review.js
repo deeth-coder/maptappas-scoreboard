@@ -65,7 +65,7 @@ function addHighlight(){
           listen('priorRecap','click',()=>{day=prior;render();document.querySelector('#homeStory').scrollIntoView()});
         }
       }else{
-        const edition=window.clubEdition?.[selectedDay] || window.clubEdition, ai=edition?.signature===JSON.stringify([selectedDay,count,players.length,facts,awards]);
+        const edition=window.clubEdition?.[selectedDay] || window.clubEdition, ai=edition?.model==='Qwen2.5-7B-Instruct-Q4_K_M' && edition?.signature===JSON.stringify([selectedDay,count,players.length,facts,awards]);
         const jokes=awards.map((a,i)=>ai?edition.quips[i]:a.quip);
         const titles={fast:'Premature dispatch',slow:'The deliberation medal',detour:'Excess baggage'};
         share=[date(day,true),facts[0],...awards.map((a,i)=>a.fact+' '+jokes[i])].join(' ');

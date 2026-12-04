@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const factsFor = require('./recap.js');
 async function main() {
-  const model = 'Qwen2.5-1.5B-Instruct-Q4_K_M';
+  const model = 'Qwen2.5-7B-Instruct-Q4_K_M';
   let needed=false;
 
   const data = JSON.parse(fs.readFileSync(path.join(__dirname,'scores.js'),'utf8').replace(/^window\.clubData = /,''));
@@ -27,14 +27,14 @@ async function main() {
       const result=await fetch('http://127.0.0.1:8089/v1/chat/completions',{
         method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(120000),
         body:JSON.stringify({model,stream:false,max_tokens:120,temperature:0.55,messages:[
-          {role:'system',content:'You announce a geography game to a group of friends. Write only the punchline, in two brief sentences, under 45 words. Invent a petty consequence involving one physical object. Be dry and affectionate. The score and distance are printed above your line. Do not repeat the statistics, invent an actual guess location, or add a heading, quotation marks or commentary about the writing.'},
-          {role:'user',content:JSON.stringify({result:award.fact})}]})});
+          {role:'system',content:'You announce a geography game to a group of friends. Write only the punchline, in two brief sentences, under 45 words. Invent a petty consequence involving one physical object. Be dry and affectionate. Use the supplied comic premise and write a sharper ending. The score and distance are printed above your line. An invented talking object or letter of complaint is fine. Do not repeat the statistics, invent an actual guess location, or add a heading, quotation marks or commentary about the writing.'},
+          {role:'user',content:JSON.stringify({result:award.fact,premise:award.quip})}]})});
       if(!result.ok)throw Error('Commentary model returned '+result.status);
       const raw=(await result.json()).choices[0].message.content.trim();
       const sentences=raw.match(/[^.!?]+[.!?]+/g)||[];
       const line=sentences.slice(0,2).join('').trim().replace(/^["“]|["”]$/g,'');
-      if(!line || line.length>520)throw Error('Incomplete commentary.');
-      quips.push(line);
+      const usable=line.length>=20 && line.length<=520 && !/[0-9…]|\.\.|top score|as an AI/i.test(line);
+      quips.push(usable?line:award.quip);
     }
     const tmp=dest+'.'+process.pid+'.tmp';
     fs.writeFileSync(tmp,prefix+JSON.stringify({...editions,[day]:{signature,model,quips}})+'\n');

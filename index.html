@@ -44,11 +44,11 @@ function ranked(days){return players.map((name,p)=>{const a=hist(p,days);return 
 function openProfile(p,d){player=p;detail=d;if(d<N-windowSize)windowSize=N;mode=1;render();panel.querySelector('select').focus()}
 function revealScores(){
  const button=document.getElementById('revealScores'),status=document.getElementById('revealStatus');
- if(!button)return;
+ if(!status)return;
  const rows=[...panel.querySelectorAll('.scoreline[data-reveal-value]')];
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- button.disabled=true; status.dataset.live='true'; status.textContent='The score courier is taking the scenic route.';
- const finish=()=>{button.disabled=false;status.textContent='Delivery complete. Please direct complaints to the map.';delete status.dataset.live};
+ if(button)button.disabled=true; status.dataset.live='true'; status.textContent='The score courier is taking the scenic route.';
+ const finish=()=>{if(button)button.disabled=false;status.textContent='Delivery complete. Please direct complaints to the map.';delete status.dataset.live};
  rows.forEach((row,i)=>{
   const strong=row.querySelector('strong'),target=Number(row.dataset.revealValue),final=target.toString();
   const deliver=()=>{row.dataset.revealing='true';const flavor=target>=930?'goblinBadge':target<880?'pigeonBadge':'';const rank=i===0?'rankSteal':'';status.textContent=rank?'The crown has been stolen.':flavor==='goblinBadge'?'A map goblin delivered a precision badge.':flavor==='pigeonBadge'?'A wrong-way homing pigeon delivered a badge.':'The courier delivered another respectable result.';row.classList.add(flavor,rank);const badge=rank&&flavor==='goblinBadge'?'<span class="scoreBadge stealBadgeText" aria-label="Rank stolen and precision badge">↗ STOLEN · ✦ PRECISION</span>':flavor==='goblinBadge'?'<span class="scoreBadge goblinBadgeText" aria-label="Map goblin precision badge">✦ PRECISION</span>':flavor==='pigeonBadge'?'<span class="scoreBadge pigeonBadgeText" aria-label="Wrong way homing pigeon badge">↝ WRONG WAY</span>':rank?'<span class="scoreBadge stealBadgeText" aria-label="Rank stolen badge">↗ STOLEN</span>':'';row.insertAdjacentHTML('beforeend','<span class="scoreCourier" aria-hidden="true"></span>'+badge);
@@ -85,10 +85,10 @@ function club(){
  if(period===1&&played.length){
   const heading=panel.querySelector('.spread');
   const controls=document.createElement('div');controls.className='revealControls';
-  controls.innerHTML='<button id="revealScores" class="action revealButton">Run the score courier</button><p id="revealStatus" class="revealStatus" aria-live="polite">The courier is holding the latest scores.</p>';
+  controls.innerHTML='<p id="revealStatus" class="revealStatus" aria-live="polite">The courier is holding the latest scores.</p>';
   heading.insertAdjacentElement('afterend',controls);
   panel.querySelectorAll('.scoreline').forEach(row=>{const value=row.querySelector('strong');if(value&&!value.classList.contains('pending'))row.dataset.revealValue=value.textContent});
-  listen('revealScores','click',revealScores);
+  setTimeout(revealScores,450);
  }
  addHighlight();
  listen('openAtlas','click',()=>{mode=4;render();document.getElementById('roundAtlas').scrollIntoView()});

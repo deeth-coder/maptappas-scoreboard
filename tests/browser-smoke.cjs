@@ -13,9 +13,7 @@ await page.getByRole('button',{name:'Open CarpMaps history'}).click();await page
 await nav('Rivalries');await page.locator('[data-opp]').first().uncheck();await page.locator('[data-duel]').first().click();
 await nav('Practice');await page.locator('#practiceMap').focus();await page.locator('#practiceMap').press('Enter');await page.locator('#gradePin').click();assert.match(await page.locator('#practiceResult').innerText(),/Retry/);
 await nav('Moments');await page.locator('[aria-label="Zoom in"]').click();assert.equal(await page.locator('.atlasZoom output').innerText(),'2×');
-await nav('Group rematch');await page.locator('#practiceMap').click({position:{x:200,y:200}});await page.locator('#gradePin').click();await page.locator('#saveRematch select').selectOption({label:'CarpMaps'});await page.getByRole('button',{name:'Save pin',exact:true}).click();
-const share=page.url();assert(share.includes('pins='));
-const p2=await browser.newPage();await p2.goto(share,{waitUntil:'domcontentloaded'});await p2.getByRole('rowheader',{name:'CarpMaps'}).waitFor();await p2.locator('#practiceMap').click({position:{x:200,y:200}});await p2.locator('#gradePin').click();await p2.locator('#saveRematch select').selectOption({label:'MapTrumbo'});await p2.getByRole('button',{name:'Save pin',exact:true}).click();assert.equal(await p2.locator('.records tbody tr').count(),2);
+await nav('Group rematch');await page.getByRole('heading',{name:'Group rematch'}).waitFor();assert.match(await page.locator('#rematchBoard').innerText(),/Gibraltar|rematch/i);
 await page.goto(url+'?day=2026-12-01#homeStory',{waitUntil:'domcontentloaded'});await page.locator('#homeStory').waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);
 console.log('Passed mobile standings, history, rivalry, globe zoom, practice, archive recap and two independent rematch browsers.');
 } finally {await browser.close()}

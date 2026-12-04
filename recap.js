@@ -16,6 +16,7 @@ function recapFacts(snapshot, day, today=clubToday()) {
   const winners=rows.filter(g=>g.score===rows[0].score).map(g=>g.player);
   const facts=[winners.join(' and ')+(winners.length>1?' tied for first with ':' finished first with ')+rows[0].score+'.'];
   const rounds=rows.flatMap(g=>(g.rounds||[]).filter(r=>Number.isFinite(r.km)).map(r=>({...r,player:g.player}))).sort((a,b)=>b.km-a.km);
+  const context=rows.map(g=>g.player+' scored '+g.score+'; '+(g.rounds||[]).map(r=>r.place+' '+r.points+'/100 '+r.km+' km').join(', ')).join(' | ');
   const awards=[];
   function caption(kind,r) {
     const place=r.place?.split(',')[0] || 'the target';
@@ -31,14 +32,14 @@ function recapFacts(snapshot, day, today=clubToday()) {
     return 'Your pin has opened a tourist office for '+place+'. The first visitor would like directions to '+place+'. This is going to be an extremely long shift.';
   }
   const papal=rows.find(g=>g.player==='CarpMaps' && g.score===986 && g.rounds?.some(r=>r.place==='Vatican City' && r.km===250) && ['Istanbul','Kyiv','Tijuana'].every(city=>g.rounds.some(r=>r.place.startsWith(city) && r.points===100)));
-  if(papal) awards.push({kind:'dispatch',title:'The postmark is doing a lot of work',fact:'CarpMaps scored 986. Full marks on Istanbul, Kyiv and Tijuana. Vatican City was 250 km away from the pin.',quip:'Your imaginary embassy finally has a visitor. A Swiss Guard stands at reception holding the invitation you drew him. He has spent considerably more time in the car than a man in striped trousers should reasonably be asked to spend. He would like your map privileges revoked. He would also like petrol money.',replayKey:'2026-12-01/1'});
+  if(papal) awards.push({kind:'dispatch',title:'The postmark is doing a lot of work',fact:'CarpMaps scored 986. Full marks on Istanbul, Kyiv and Tijuana. Vatican City was 250 km away from the pin.',quip:'Your imaginary embassy finally has a visitor. A Swiss Guard stands at reception holding the invitation you drew him. He has spent considerably more time in the car than a man in striped trousers should reasonably be asked to spend. He would like your map privileges revoked. He would also like petrol money.',replayKey:'2026-12-01/1',context});
   for (const kind of ['fast','slow']) {
     const r=rounds.find(r=>clockAward(r.ms,r.km)===kind);
-    if (r) awards.push({kind, fact:r.player+' clocked '+(r.ms/1000).toFixed(1)+' seconds on round '+r.number+' and missed by '+r.km.toLocaleString('en-US')+' km.',quip:caption(kind,r),replayKey:day+'/'+r.number});
+    if (r) awards.push({kind, fact:r.player+' clocked '+(r.ms/1000).toFixed(1)+' seconds on round '+r.number+' and missed by '+r.km.toLocaleString('en-US')+' km.',quip:caption(kind,r),replayKey:day+'/'+r.number,context});
   }
   const worst=rounds[0];
   if (worst && worst.km>=500 && !awards.some(a=>a.fact.startsWith(worst.player+' clocked') && a.fact.includes('round '+worst.number+' '))) {
-    awards.push({kind:'detour',fact:worst.player+' landed '+worst.km.toLocaleString('en-US')+' km from '+(worst.place||'the target on round '+worst.number)+'.',quip:caption('detour',worst),replayKey:day+'/'+worst.number});
+    awards.push({kind:'detour',fact:worst.player+' landed '+worst.km.toLocaleString('en-US')+' km from '+(worst.place||'the target on round '+worst.number)+'.',quip:caption('detour',worst),replayKey:day+'/'+worst.number,context});
   }
   return {closed,count,missing,facts,awards};
 }

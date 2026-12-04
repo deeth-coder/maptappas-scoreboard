@@ -38,6 +38,7 @@ footer{gap:16px;flex-wrap:wrap}footer strong{font-size:17px}select,button{min-he
 .deskAnswer{padding:3px 0 3px 16px;margin:20px 0}
 .deskAnswer>strong{display:block;font:600 20px/1.25 Georgia,serif}
 .deskAnswer p+p{margin-top:8px}
+.showMiss{margin-top:6px;background:transparent;border-color:#7e9a89;color:var(--sea);font-size:14px}
 #rematchBoard>h2{margin:6px 0 12px}
 #rematchBoard>p{max-width:62ch;margin:10px 0}
 #rematchBoard .records{margin:16px 0}
@@ -53,3 +54,6 @@ footer{gap:16px;flex-wrap:wrap}footer strong{font-size:17px}select,button{min-he
  .recordBanner h2{font-size:32px}
  #saveRematch label{flex-basis:100%}
 }
+#practiceMap{cursor:grab}#practiceMap:active{cursor:grabbing}
+.atlasZoom .resetView,#resetPractice{font:inherit;font-size:14px;color:#f2f5e9;border-color:#71968c;min-height:36px}
+.atlasZoom{align-items:center;flex-wrap:wrap;justify-content:center}

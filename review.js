@@ -65,11 +65,16 @@ function addHighlight(){
           listen('priorRecap','click',()=>{day=prior;render();document.querySelector('#homeStory').scrollIntoView()});
         }
       }else{
-        const edition=window.clubEdition?.[selectedDay] || window.clubEdition, ai=edition?.model==='Qwen2.5-7B-Instruct-Q4_K_M' && edition?.signature===JSON.stringify([selectedDay,count,players.length,facts,awards]);
+        const edition=window.clubEdition?.[selectedDay] || window.clubEdition, ai=edition?.voiceVersion===2 && edition?.model==='Qwen2.5-7B-Instruct-Q4_K_M' && edition?.signature===JSON.stringify([selectedDay,count,players.length,facts,awards]);
         const jokes=awards.map((a,i)=>ai?edition.quips[i]:a.quip);
         const titles={fast:'Premature dispatch',slow:'The deliberation medal',detour:'Excess baggage'};
         share=[date(day,true),facts[0],...awards.map((a,i)=>a.fact+' '+jokes[i])].join(' ');
-        body.innerHTML='<small>'+date(day,true)+' · '+count+' of '+players.length+' scores in</small><h3>Daily recap</h3><p>'+escapeText(facts[0])+'</p>'+awards.map((a,i)=>'<div class="deskAnswer"><strong>'+escapeText(a.title||titles[a.kind])+'</strong><p>'+escapeText(a.fact)+'</p><p>'+escapeText(jokes[i])+'</p></div>').join('')+(!awards.length?'<p>The complaint box is empty. Disturbingly competent work.</p>':'')+'<button id="storyCopy">Copy recap for chat</button>';
+        body.innerHTML='<small>'+date(day,true)+' · '+count+' of '+players.length+' scores in</small><h3>Daily recap</h3><p>'+escapeText(facts[0])+'</p>'+awards.map((a,i)=>'<div class="deskAnswer"><strong>'+escapeText(a.title||titles[a.kind])+'</strong><p>'+escapeText(a.fact)+'</p><p>'+escapeText(jokes[i])+'</p><button class="showMiss" data-miss="'+escapeText(a.replayKey||'')+'">Show me the miss</button></div>').join('')+(!awards.length?'<p>The complaint box is empty. Disturbingly competent work.</p>':'')+'<button id="storyCopy">Copy recap for chat</button>';
+        body.querySelectorAll('.showMiss').forEach(button=>button.onclick=()=>{
+          const key=button.dataset.miss;
+          mode=4; replayCategory='rounds'; replayKey=key; render();
+          document.querySelector('#roundAtlas')?.scrollIntoView({behavior:'smooth',block:'start'});
+        });
       }
     }else{
       const {pin,moment}=archive, hit=moment.type==='Lone ranger';
@@ -109,13 +114,13 @@ function practiceMisses(){
 }
 
 function pinGame(r,person,submit){
-  panel.insertAdjacentHTML('beforeend','<section class="atlasStage"><div><div class="practiceSurface"><canvas width="400" height="400" aria-hidden="true"></canvas><svg id="practiceMap" viewBox="0 0 400 400" tabindex="0" role="group" aria-label="Practice globe. Arrow keys rotate, Enter places a pin at center."></svg></div><small>NASA Blue Marble · Drag to rotate · Tap to place a pin</small><label class="practiceZoom">Zoom <input type="range" min="0" max="8" value="0" id="practiceZoom"><output>1×</output></label></div><div><small>'+(submit?'Group rematch':players[person])+' · '+r.day+'</small><h2>'+escapeText(r.place)+'</h2>'+(submit?'':'<p>Original miss · '+r.km.toLocaleString()+' km</p>')+'<p id="practiceResult" aria-live="polite">Place your pin, then lock it in.</p><button id="gradePin" disabled>Lock in pin</button></div></section>');
+  panel.insertAdjacentHTML('beforeend','<section class="atlasStage"><div><div class="practiceSurface"><canvas width="400" height="400" aria-hidden="true"></canvas><svg id="practiceMap" viewBox="0 0 400 400" tabindex="0" role="group" aria-label="Practice globe. Arrow keys rotate, Enter places a pin at center."></svg></div><small>NASA Blue Marble · Drag to rotate · Pinch or scroll to zoom · Tap to pin</small><label class="practiceZoom">Zoom <input type="range" min="0" max="8" step="0.01" value="0" id="practiceZoom"><output>1×</output></label><button id="resetPractice">Reset view</button></div><div><small>'+(submit?'Group rematch':players[person])+' · '+r.day+'</small><h2>'+escapeText(r.place)+'</h2>'+(submit?'':'<p>Original miss · '+r.km.toLocaleString()+' km</p>')+'<p id="practiceResult" aria-live="polite">Place your pin, then lock it in.</p><button id="gradePin" disabled>Lock in pin</button></div></section>');
   const svg=document.querySelector('#practiceMap'), projection=d3.geoOrthographic().translate([200,200]).scale(185);
   const path=d3.geoPath(projection), grid=d3.geoGraticule().step([30,30])();
-  const target=r.target && geoPoint(r.target);let center=[0,12],pin=null,locked=false,start=null;
+  const target=r.target && geoPoint(r.target);let center=[0,12],pin=null,locked=false;
   const terrain=reliefPainter(), surface=document.querySelector('.practiceSurface canvas').getContext('2d');
   let zoom=1;
-  listen('practiceZoom','input',e=>{zoom=2**Number(e.target.value);e.target.nextElementSibling.textContent=zoom+'×';draw()});
+  listen('practiceZoom','input',e=>{zoom=2**Number(e.target.value);e.target.nextElementSibling.textContent=Number(zoom.toFixed(1))+'×';draw()});
   function draw(){
     if(!svg.isConnected){terrain.stop();return}
     surface.clearRect(0,0,400,400);
@@ -126,10 +131,16 @@ function pinGame(r,person,submit){
   }
   const button=document.querySelector('#gradePin'),status=document.querySelector('#practiceResult');
   function place(point){if(locked)return;pin=point;button.disabled=false;status.textContent='Pin placed. Tap again to adjust.';draw()}
-  svg.onpointerdown=e=>{start={x:e.clientX,y:e.clientY,center:[...center],drag:false};svg.setPointerCapture(e.pointerId)};
-  svg.onpointermove=e=>{if(!start)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.abs(dx)+Math.abs(dy)>5)start.drag=true;if(start.drag){center=[start.center[0]-dx*.5/zoom,Math.max(-90,Math.min(90,start.center[1]+dy*.5/zoom))];draw()}};
-  svg.onpointerup=e=>{if(start&&!start.drag){const xy=d3.pointer(e,svg);if(Math.hypot(xy[0]-200,xy[1]-200)<=185*zoom)place(projection.invert(xy))}start=null};
-  svg.onpointercancel=()=>start=null;
+  function setCamera(state){
+    center=state.center;zoom=state.zoom;
+    const slider=document.querySelector('#practiceZoom');slider.value=Math.log2(zoom);
+    slider.nextElementSibling.textContent=Number(zoom.toFixed(1))+'×';draw();
+  }
+  globeGestures(svg,()=>({center,zoom}),setCamera,e=>{
+    const xy=d3.pointer(e,svg);
+    if(Math.hypot(xy[0]-200,xy[1]-200)<=185*zoom)place(projection.invert(xy));
+  });
+  listen('resetPractice','click',()=>setCamera({center:locked && target?target:[0,12],zoom:1}));
   svg.onkeydown=e=>{const offset={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,10],ArrowDown:[0,-10]}[e.key];if(offset){e.preventDefault();center=[center[0]+offset[0]/zoom,Math.max(-90,Math.min(90,center[1]+offset[1]/zoom))];draw()}else if(e.key==='Enter'){e.preventDefault();place([...center])}};
   button.onclick=async()=>{
     if(submit){

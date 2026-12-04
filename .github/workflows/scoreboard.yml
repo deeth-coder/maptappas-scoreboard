@@ -8,6 +8,12 @@ on:
     - cron: '5 0 * * *'
       timezone: America/Los_Angeles
   workflow_dispatch:
+    inputs:
+      backfill_commentary:
+        description: 'Generate Club commentary for every historical puzzle'
+        required: false
+        type: boolean
+        default: false
   push:
     branches: [main]
 
@@ -48,7 +54,9 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           NODE_PATH="$RUNNER_TEMP/board-test/node_modules" node tests/browser-smoke.cjs http://127.0.0.1:8087/
-      - name: Publish eligible daily commentary
+      - name: Publish eligible commentary
+        env:
+          BACKFILL_COMMENTARY: ${{ inputs.backfill_commentary }}
         continue-on-error: true
         run: bash scripts/commentary.sh
       - uses: actions/upload-pages-artifact@v4

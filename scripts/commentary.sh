@@ -30,4 +30,8 @@ for i in {1..60}; do
   kill -0 "$pid" || { tail "$RUNNER_TEMP/llama.log"; exit 1; }
   sleep 1
 done
-node site/generate-recap.cjs
+if [[ "${BACKFILL_COMMENTARY:-false}" == true ]]; then
+  node site/generate-recap.cjs --all
+else
+  node site/generate-recap.cjs
+fi

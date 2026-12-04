@@ -85,3 +85,58 @@ function reliefPainter() {
     }
   };
 }
+
+// A single gesture can move from drag to pinch and back without becoming a tap.
+function globeGestures(element, camera, update, onTap, interrupt=()=>{}) {
+  const pointers=new Map();
+  let tapOrigin=null, frame=0, pending=null;
+  function flush(){
+    cancelAnimationFrame(frame);frame=0;
+    if(pending && element.isConnected)update(pending);
+    pending=null;
+  }
+  function move(dx,dy,factor,focus){
+    const state=pending||camera(), rect=element.getBoundingClientRect();
+    const radius=Math.min(rect.width,rect.height)*.46;
+    if(!radius)return;
+    const zoom=Math.max(1,Math.min(256,state.zoom*factor));
+    const degrees=180/Math.PI/(radius*state.zoom);
+    const offset=1-state.zoom/zoom;
+    const lat=Math.max(-90,Math.min(90,state.center[1]+(dy-(focus[1]-rect.top-rect.height/2)*offset)*degrees));
+    const lon=state.center[0]+(-dx+(focus[0]-rect.left-rect.width/2)*offset)*degrees/Math.max(.15,Math.cos(state.center[1]*Math.PI/180));
+    pending={zoom,center:[((lon+180)%360+360)%360-180,lat]};
+    if(!frame)frame=requestAnimationFrame(flush);
+  }
+  function geometry(){
+    const [a,b]=pointers.values();
+    if(!b)return {point:a,span:0};
+    return {point:[(a[0]+b[0])/2,(a[1]+b[1])/2],span:Math.hypot(a[0]-b[0],a[1]-b[1])};
+  }
+  element.onpointerdown=e=>{
+    if(e.button!==0 || pointers.size>=2)return;
+    interrupt();element.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId,[e.clientX,e.clientY]);
+    tapOrigin=pointers.size===1?[e.clientX,e.clientY]:null;
+  };
+  element.onpointermove=e=>{
+    if(!pointers.has(e.pointerId))return;
+    if(tapOrigin && Math.hypot(e.clientX-tapOrigin[0],e.clientY-tapOrigin[1])<5)return;
+    tapOrigin=null;
+    const before=geometry();
+    pointers.set(e.pointerId,[e.clientX,e.clientY]);
+    const after=geometry();
+    move(after.point[0]-before.point[0],after.point[1]-before.point[1],before.span>1 && after.span>1?after.span/before.span:1,after.point);
+  };
+  element.onpointerup=e=>{
+    if(!pointers.has(e.pointerId))return;
+    flush();const tap=tapOrigin && Math.hypot(e.clientX-tapOrigin[0],e.clientY-tapOrigin[1])<5;
+    pointers.delete(e.pointerId);tapOrigin=null;
+    if(tap && onTap)onTap(e);
+  };
+  element.onlostpointercapture=element.onpointercancel=e=>{if(pointers.delete(e.pointerId))tapOrigin=null};
+  element.addEventListener('wheel',e=>{
+    e.preventDefault();interrupt();
+    const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?element.clientHeight:1);
+    move(0,0,Math.exp(Math.max(-1,Math.min(1,-pixels*.003))),[e.clientX,e.clientY]);
+  },{passive:false});
+}

@@ -59,7 +59,7 @@ function renderAtlas(pins) {
     const {pin,featured}=record;
     const title=replayCategory==='together'?featured.map(t=>t.player).join(' and ')+' went together.':replayCategory==='fast'?featured[0].player+' waived the map inspection.':replayCategory==='slow'?featured[0].player+' filed for an extension.':record.name;
     const punch=replayCategory==='together'?'Their pins landed '+(record.distance<1?'less than 1 km':Math.round(record.distance).toLocaleString()+' km')+' apart.':['fast','slow'].includes(replayCategory)?(record.time/1000).toFixed(1)+' seconds to guess. '+featured[0].km.toLocaleString()+' km off.':'Select a player to fly to their guess.';
-    host.insertAdjacentHTML('beforeend','<label class="atlasSelect">Replay <select id="replayChoice">'+list.map((r,i)=>'<option value="'+i+'" '+(i===index?'selected':'')+'>'+escapeText(r.pin.day+' · R'+r.pin.number+' · '+r.caption+(replayCategory==='rounds'?'':' · '+r.name))+'</option>').join('')+'</select></label><div class="atlasStage"><div><canvas tabindex="0" aria-label="Draggable globe. Use arrow keys to rotate, or use the pin buttons."></canvas><small>NASA Blue Marble · Shaded relief and ocean depths</small><div class="atlasZoom"><button aria-label="Zoom out">−</button><button aria-label="Zoom in">+</button><output aria-label="Globe zoom">1×</output></div></div><div class="flightPanel"><small>'+pin.day+' · Round '+pin.number+'</small><h3>'+escapeText(title)+'</h3><p>'+escapeText(punch)+'</p><p>Target · <b>'+escapeText(record.name)+'</b></p><div class="pinControls"></div><p class="atlasStatus" aria-live="polite"></p></div></div>');
+    host.insertAdjacentHTML('beforeend','<label class="atlasSelect">Replay <select id="replayChoice">'+list.map((r,i)=>'<option value="'+i+'" '+(i===index?'selected':'')+'>'+escapeText(r.pin.day+' · R'+r.pin.number+' · '+r.caption+(replayCategory==='rounds'?'':' · '+r.name))+'</option>').join('')+'</select></label><div class="atlasStage"><div><canvas tabindex="0" aria-label="Draggable globe. Use arrow keys to rotate, or use the pin buttons."></canvas><small>NASA Blue Marble · Drag to turn · Scroll or pinch to zoom</small><div class="atlasZoom"><button aria-label="Zoom out">−</button><button aria-label="Zoom in">+</button><output aria-label="Globe zoom">1×</output><button class="resetView">Reset view</button></div></div><div class="flightPanel"><small>'+pin.day+' · Round '+pin.number+'</small><h3>'+escapeText(title)+'</h3><p>'+escapeText(punch)+'</p><p>Target · <b>'+escapeText(record.name)+'</b></p><div class="pinControls"></div><p class="atlasStatus" aria-live="polite"></p></div></div>');
     host.querySelector('#replayChoice').onchange=e=>{replayKey=list[Number(e.target.value)].key;show();host.querySelector('#replayChoice').focus()};
     mountGlobe(host,record);
   }
@@ -103,7 +103,7 @@ function mountGlobe(host,record) {
     if(target)marker(target,'#fff4c9',6,true);
   }
   const [outButton,inButton]=host.querySelectorAll('.atlasZoom button');
-  function setZoom(value){zoom=Math.max(1,Math.min(256,value));outButton.disabled=zoom===1;inButton.disabled=zoom===256;host.querySelector('.atlasZoom output').textContent=zoom+'×';draw()}
+  function setZoom(value){zoom=Math.max(1,Math.min(256,value));outButton.disabled=zoom===1;inButton.disabled=zoom===256;host.querySelector('.atlasZoom output').textContent=Number(zoom.toFixed(1))+'×';draw()}
   outButton.disabled=true;
   outButton.onclick=()=>setZoom(zoom/2);
   inButton.onclick=()=>setZoom(zoom*2);
@@ -137,10 +137,8 @@ function mountGlobe(host,record) {
   for(const t of taps)addButton(t.player,color(t),()=>{active=t;refreshRetry();status.textContent=describe(t);fly(geoPoint(t.pin))});
   if(target)addButton('Fly to target','#fff4c9',()=>{status.textContent='Target · '+record.name;fly(target)});
   status.textContent=featured.map(describe).join(' / ') || (target?'Target · '+record.name:'Coordinates unavailable for this round.');
-  let pointer=null;
-  canvas.onpointerdown=e=>{cancel();canvas.setPointerCapture(e.pointerId);pointer=[e.clientX,e.clientY]};
-  canvas.onpointermove=e=>{if(!pointer)return;center=[center[0]-(e.clientX-pointer[0])*.45/zoom,Math.max(-90,Math.min(90,center[1]+(e.clientY-pointer[1])*.45/zoom))];pointer=[e.clientX,e.clientY];draw()};
-  canvas.onlostpointercapture=()=>pointer=null;
+  globeGestures(canvas,()=>({center,zoom}),state=>{center=state.center;setZoom(state.zoom)},null,cancel);
+  host.querySelector('.resetView').onclick=()=>{cancel();center=active?geoPoint(active.pin):target||[0,0];setZoom(1)};
   canvas.onkeydown=e=>{const move={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,12],ArrowDown:[0,-12]}[e.key];if(move){e.preventDefault();fly([center[0]+move[0]/zoom,Math.max(-90,Math.min(90,center[1]+move[1]/zoom))])}};
   const resize=new ResizeObserver(draw);resize.observe(canvas);stopFlight=()=>{cancel();terrain.stop();resize.disconnect()};draw();
 }

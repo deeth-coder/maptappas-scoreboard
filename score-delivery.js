@@ -1,6 +1,44 @@
 const SCORE_DELIVERY_STORAGE_KEY = 'maptappas.score-deliveries.v1';
 let sessionDeliveryLedger = {};
 
+function dailyScoreAwards(played, settled) {
+  const awards = new Map();
+  if (!settled || played.length < 5) return awards;
+  const sorted = played.slice().sort((a, b) => b.value - a.value);
+  const median = values => {
+    const ordered = values.slice().sort((a, b) => a - b);
+    return (ordered[Math.floor((ordered.length - 1) / 2)] + ordered[Math.floor(ordered.length / 2)]) / 2;
+  };
+  for (const [candidate, neighbor, label] of [
+    [sorted[0], sorted[1], 'Precision'],
+    [sorted.at(-1), sorted.at(-2), 'Wrong way']
+  ]) {
+    if (candidate.value === neighbor.value) continue;
+    const peers = sorted.filter(player => player !== candidate).map(player => player.value);
+    const baseline = median(peers);
+    const spread = median(peers.map(score => Math.abs(score - baseline)));
+    // Three robust standard deviations, with an absolute floor for tightly clustered scores.
+    const threshold = Math.max(85, Math.ceil(3 * 1.4826 * spread));
+    const gap = candidate.value - baseline;
+    if (Math.abs(gap) >= threshold) {
+      awards.set(candidate.p, {
+        label,
+        caption: Math.abs(gap) + ' ' + (gap > 0 ? 'above' : 'below') + ' peer median',
+        reason: Math.abs(gap) + ' points ' + (gap > 0 ? 'above' : 'below') +
+          ' the other players’ median of ' + baseline + '. This puzzle’s cutoff is ' + threshold + ' points.'
+      });
+    }
+  }
+  return awards;
+}
+
+function scoreNeedsDelivery(player, previous, awards) {
+  const old = previous?.get(player.name);
+  const score = typeof old === 'number' ? old : old?.score;
+  const label = awards.get(player.p)?.label;
+  return score !== player.value || Boolean(label && label !== old?.award);
+}
+
 function readScoreDeliveryLedger() {
   try {
     const raw = localStorage.getItem(SCORE_DELIVERY_STORAGE_KEY);
@@ -113,10 +151,14 @@ function drawMapGoblin(ctx, x, ground, stride, walking, placing, retreating) {
   }
 }
 
-function playScoreDelivery(panel, played, previous, onDelivered = () => {}) {
+function playScoreDelivery(panel, played, previous, awards, onDelivered = () => {}) {
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const noop = () => {};
-  const changed = played.filter(player => previous?.get(player.name) !== player.value);
+  const changed = played.filter(player => scoreNeedsDelivery(player, previous, awards));
+  const priorScore = name => {
+    const entry = previous?.get(name);
+    return typeof entry === 'number' ? entry : entry?.score;
+  };
   const rowFor = player => panel.querySelector('.scoreline[data-player="' + player.p + '"]');
   if (!played.length || reduceMotion.matches || typeof Element.prototype.animate !== 'function') {
     changed.forEach(player => {
@@ -130,10 +172,10 @@ function playScoreDelivery(panel, played, previous, onDelivered = () => {}) {
 
   if (!changed.length) return noop;
   const [leader, runnerUp] = played;
-  const oldLeader = Math.max(-Infinity, ...(previous?.values() ?? []));
+  const oldLeader = Math.max(-Infinity, ...played.map(player => priorScore(player.name) ?? -Infinity));
   const takesLead = Boolean(previous && runnerUp && leader.value > runnerUp.value && changed.includes(leader)
-    && previous.has(runnerUp.name) && previous.get(leader.name) !== oldLeader);
-  const goblin = takesLead ? leader : changed.find(player => player.value >= 930);
+    && previous.has(runnerUp.name) && priorScore(leader.name) !== oldLeader);
+  const goblin = takesLead ? leader : changed.find(player => awards.get(player.p)?.label === 'Precision');
   const list = panel.querySelector('.score-list');
   const rows = Array.from(list.querySelectorAll('.scoreline'));
   const live = panel.querySelector('#revealStatus');
@@ -175,7 +217,7 @@ function playScoreDelivery(panel, played, previous, onDelivered = () => {}) {
     const bannerTitle = banner?.querySelector('h1');
     const bannerStory = banner?.querySelector('p');
     const finalTitle = bannerTitle?.textContent, finalStory = bannerStory?.textContent;
-    const before = previous?.get(player.name);
+    const before = priorScore(player.name);
     const stage = document.createElement('span');
     stage.className = 'score-delivery';
     stage.style.visibility = 'hidden';
@@ -285,7 +327,7 @@ function playScoreDelivery(panel, played, previous, onDelivered = () => {}) {
 
   if (goblin) deliver(goblin, false, takesLead, 650);
   changed.filter(player => player !== goblin).forEach((player, index) => {
-    deliver(player, player.value < 880, false, 650 + index * 900 + (takesLead ? 5720 : 0));
+    deliver(player, awards.get(player.p)?.label === 'Wrong way', false, 650 + index * 900 + (takesLead ? 5720 : 0));
   });
   orderRows(false);
   let active = deliveries;

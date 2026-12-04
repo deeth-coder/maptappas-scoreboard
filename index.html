@@ -42,6 +42,25 @@ function choose(id,fn){listen(id,'change',e=>{fn(+e.target.value);render();docum
 function hero(k,t,p){return '<div class="hero"><small>'+k+'</small><h1>'+t+'</h1><p>'+p+'</p></div>'}
 function ranked(days){return players.map((name,p)=>{const a=hist(p,days);return {name,p,n:a.length,value:a.length?mean(a):null}}).sort((a,b)=>(b.value??-1)-(a.value??-1))}
 function openProfile(p,d){player=p;detail=d;if(d<N-windowSize)windowSize=N;mode=1;render();panel.querySelector('select').focus()}
+function revealScores(){
+ const button=document.getElementById('revealScores'),status=document.getElementById('revealStatus');
+ if(!button)return;
+ const rows=[...panel.querySelectorAll('.scoreline[data-reveal-value]')];
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ button.disabled=true; status.dataset.live='true'; status.textContent='The score courier is taking the scenic route.';
+ const finish=()=>{button.disabled=false;status.textContent='Delivery complete. Please direct complaints to the map.';delete status.dataset.live};
+ rows.forEach((row,i)=>{
+  const strong=row.querySelector('strong'),target=Number(row.dataset.revealValue),final=target.toString();
+  const deliver=()=>{row.dataset.revealing='true';row.insertAdjacentHTML('beforeend','<span class="scoreCourier" aria-hidden="true"></span>');
+   if(reduced){strong.textContent=final;setTimeout(()=>delete row.dataset.revealing,260);return}
+   const started=performance.now(),duration=520;
+   const tick=now=>{const progress=Math.min(1,(now-started)/duration),ease=1-Math.pow(1-progress,3);strong.textContent=Math.round(target*ease);if(progress<1)requestAnimationFrame(tick);else{strong.textContent=final;setTimeout(()=>delete row.dataset.revealing,260)}};
+   requestAnimationFrame(tick);
+  };
+  setTimeout(deliver,reduced?i*90:i*700);
+ });
+ setTimeout(finish,reduced?rows.length*90+300:rows.length*700+850);
+}
 function club(){
  const daily=ranked([day]), rows=ranked(seq(day,period===0?customPeriod:period)),played=daily.filter(r=>r.n),lead=played[0],gap=played.length>1?lead.value-played[1].value:0;
  const weekdays=seq(day,((puzzleDate(day).getUTCDay()+6)%7)+1);
@@ -63,6 +82,14 @@ function club(){
  '<aside><h2>Club notebook</h2><button id="openAtlas">Explore the globe</button><div class="noteline"><h3>Full house</h3><b>'+played.length+' / '+players.length+'</b></div><div class="progress"><i style="width:'+100*played.length/players.length+'%"></i></div><p class="strap">'+(played.length===players.length?'Everyone played this puzzle.':'Still to play · '+daily.filter(r=>!r.n).map(r=>r.name).join(', '))+'</p>'+
  '<div class="noteline"><h3>Weekly high</h3><b>'+(week[0]?.v??'—')+'</b></div><small>'+(week[0]?players[week[0].p]+' · '+date(week[0].d):'No scores this week')+'</small>'+
  '<div class="noteline"><h3>Weekly low</h3><b>'+(week.at(-1)?.v??'—')+'</b></div><small>'+(week.length?players[week.at(-1).p]+' · '+date(week.at(-1).d):'No scores this week')+'</small></aside></div>';
+ if(period===1&&played.length){
+  const heading=panel.querySelector('.spread');
+  const controls=document.createElement('div');controls.className='revealControls';
+  controls.innerHTML='<button id="revealScores" class="action revealButton">Run the score courier</button><p id="revealStatus" class="revealStatus" aria-live="polite">The courier is holding the latest scores.</p>';
+  heading.insertAdjacentElement('afterend',controls);
+  panel.querySelectorAll('.scoreline').forEach(row=>{const value=row.querySelector('strong');if(value&&!value.classList.contains('pending'))row.dataset.revealValue=value.textContent});
+  listen('revealScores','click',revealScores);
+ }
  addHighlight();
  listen('openAtlas','click',()=>{mode=4;render();document.getElementById('roundAtlas').scrollIntoView()});
  choose('period',v=>period=v);if(period===0)listen('customDays','change',e=>{customPeriod=Math.min(N,Math.max(1,Math.round(+e.target.value||1)));render();document.getElementById('customDays').focus()});listen('day','change',e=>{day=+e.target.value;render();document.getElementById('day').focus()});

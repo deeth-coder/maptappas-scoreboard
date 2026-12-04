@@ -50,14 +50,20 @@ function club(){
  const title=lead?lead.name+(played.length>1&&!gap?' ties for first':' leads'):'Awaiting scores';
  const story=played.length>1?(gap?gap+' points ahead of '+played[1].name:played.filter(r=>r.value===lead.value).map(r=>r.name).join(' and ')+' share the lead'):(lead?'First score recorded':'The first result opens the race');
  const filters=[[1,'Daily score'],[7,'7-day average'],[30,'30-day average'],[N,'Season average'],[0,'Custom average']];
+ const deliveryEnabled=period===1&&day===last;
+ const deliveryKey=deliveryEnabled?puzzleDate(day).toISOString().slice(0,10):'';
+ const deliveryLedger=deliveryEnabled?readScoreDeliveryLedger():{};
+ const deliveryPrevious=deliveryEnabled&&deliveryLedger[deliveryKey]?new Map(Object.entries(deliveryLedger[deliveryKey]).map(([name,value])=>[name,Number(value)])):null;
+ const pendingPlayers=deliveryEnabled?new Set(played.filter(r=>deliveryPrevious?.get(r.name)!==r.value).map(r=>r.p)):new Set();
  const tableRows=rows.map(r=>{
   const rank=r.n?1+rows.findIndex(x=>x.value===r.value):null;
   const past=hist(r.p,seq(day-1,7)), delta=r.n&&past.length?r.value-mean(past):null;
   const note=period===1&&delta!==null?(delta>=0?'+':'')+delta.toFixed(1)+' vs prior 7-day avg.':period===1?'No prior comparison':r.n+' games in period';
   const award=period===1&&r.n?(r.value>=930?'Precision':r.value<880?'Wrong way':''):'';
-  return '<button class="scoreline" data-player="'+r.p+'" data-rank="'+(rank??'')+'" aria-label="Open '+r.name+' history" aria-describedby="standing-score-'+r.p+'">'+
+  const pending=pendingPlayers.has(r.p);
+  return '<button class="scoreline" data-player="'+r.p+'" data-rank="'+(rank??'')+'" data-pending="'+(pending?'true':'')+'" aria-label="Open '+r.name+' history" aria-describedby="standing-score-'+r.p+'">'+
    '<span class="rank">'+(rank??'–')+'</span><span class="score-player"><b>'+r.name+'</b><span class="score-details"><small>'+(r.n?note:'Awaiting a score')+'</small>'+
-   (award?'<span class="score-award" data-award="'+award+'">'+award+'</span>':'')+'</span></span>'+
+   (award?'<span class="score-award" data-award="'+award+'"'+(pending?' hidden':'')+'>'+award+'</span>':'')+'</span></span>'+
    '<strong id="standing-score-'+r.p+'" class="score-value'+(r.n?'':' pending')+'">'+(r.n?(period===1?r.value:r.value.toFixed(1)):'—')+'</strong></button>';
  }).join('');
  panel.innerHTML='<div class="hero daily"><div><small>'+date(day,true)+' · Daily race</small><h1>'+title+'</h1><p>'+story+'</p></div><div class="bigscore"><b>'+(lead?.value??'—')+'</b><small>points / 1,000</small></div></div>'+
@@ -68,13 +74,10 @@ function club(){
  '<aside><h2>Club notebook</h2><button id="openAtlas">Explore the globe</button><div class="noteline"><h3>Full house</h3><b>'+played.length+' / '+players.length+'</b></div><div class="progress"><i style="width:'+100*played.length/players.length+'%"></i></div><p class="strap">'+(played.length===players.length?'Everyone played this puzzle.':'Still to play · '+daily.filter(r=>!r.n).map(r=>r.name).join(', '))+'</p>'+
  '<div class="noteline"><h3>Weekly high</h3><b>'+(week[0]?.v??'—')+'</b></div><small>'+(week[0]?players[week[0].p]+' · '+date(week[0].d):'No scores this week')+'</small>'+
  '<div class="noteline"><h3>Weekly low</h3><b>'+(week.at(-1)?.v??'—')+'</b></div><small>'+(week.length?players[week.at(-1).p]+' · '+date(week.at(-1).d):'No scores this week')+'</small></aside></div>';
- if(period===1&&day===last&&played.length){
-  const key=puzzleDate(day).toISOString().slice(0,10);
+ if(deliveryEnabled&&played.length){
   const current=new Map(played.map(r=>[r.name,r.value]));
-  const ledger=readScoreDeliveryLedger();
-  const previous=ledger[key]?new Map(Object.entries(ledger[key]).map(([name,value])=>[name,Number(value)])):null;
-  stopScoreDelivery=playScoreDelivery(panel,played,previous,()=>{
-   writeScoreDeliveryLedger(key,current);
+  stopScoreDelivery=playScoreDelivery(panel,played,deliveryPrevious,()=>{
+   writeScoreDeliveryLedger(deliveryKey,current);
   });
  }
  addHighlight();

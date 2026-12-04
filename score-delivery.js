@@ -192,6 +192,8 @@ function playScoreDelivery(panel, played, previous, onComplete = () => {}) {
       if (landed) return;
       landed = true;
       delete row.dataset.incoming;
+      delete row.dataset.pending;
+      row.querySelector('.score-award')?.removeAttribute('hidden');
       score.textContent = player.value;
       if (bannerScore) bannerScore.textContent = player.value;
       if (promote) {

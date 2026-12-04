@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Maptappas · Club atlas</title><style>
 :root{--ink:#172e37;--paper:#faf9f4;--rule:#c9d0c8;--mint:#c9f183;--rust:#a34527;--sea:#1b595a}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 "Avenir Next",Inter,system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:0 clamp(16px,4vw,52px) 48px}header,nav,.row,.spread,.stats,.labels{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.spread,header{justify-content:space-between}header{padding:20px 0;border-bottom:1px solid var(--rule)}header strong{font:italic bold 28px Georgia}small,.mono,time{font:13px/1.45 "IBM Plex Mono",ui-monospace,monospace}nav{gap:4px;padding:13px 0}button,select,input{font:inherit}button,select{border:1px solid var(--rule);border-radius:6px;background:transparent;color:inherit;padding:8px 12px;cursor:pointer}button:hover,select:hover{border-color:var(--sea)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #dc7531;outline-offset:2px}nav button{border:0}nav button[aria-pressed=true],.solid{background:var(--ink);color:white}.hero{position:relative;isolation:isolate;overflow:hidden;background:var(--ink);color:#fafbf0;padding:clamp(22px,4vw,44px);border-radius:6px}.hero:after{content:"";position:absolute;z-index:-1;right:-80px;top:-115px;width:450px;height:450px;transform:rotate(-22deg);border:1px solid #bce7bf40;border-radius:50%;background:repeating-radial-gradient(ellipse 24% 58% at 50% 50%,transparent 0 27px,#bce7bf30 28px 29px,transparent 30px 48px),repeating-linear-gradient(0deg,transparent 0 45px,#bce7bf26 46px 47px)}h1,h2,h3,p{margin:0}h1,h2,h3{font-family:Georgia,serif;font-weight:500;line-height:1.08}h1{font-size:clamp(34px,6vw,72px);letter-spacing:-.04em;margin:10px 0}.hero p{max-width:64ch}.hero small{color:var(--mint)}h2{font-size:clamp(23px,3vw,34px);letter-spacing:-.03em}h3{font-size:21px}section{margin:25px 0}.layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px}.layout section{margin-bottom:0}.scoreline{width:100%;border:0;border-bottom:1px solid var(--rule);border-radius:0;display:grid;grid-template-columns:28px 1fr auto;align-items:center;text-align:left;gap:10px;padding:12px 2px}.scoreline:hover{background:#ebeee4}.scoreline b{font-size:20px}.scoreline strong{font:600 23px ui-monospace,monospace}.scoreline small{display:block;color:#51625f}.box{background:#e8eddf;padding:20px;border-radius:5px;margin:12px 0}.box p{margin:8px 0}.strap{margin:12px 0;color:#4e615e}.progress{height:9px;background:#c6d1bf;border-radius:6px;overflow:hidden}.progress i{display:block;height:100%;background:var(--sea)}input[type=range]{width:100%;accent-color:var(--sea)}label{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.stats{margin:20px 0;gap:18px 36px}.stats b{display:block;font:34px Georgia}.days{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}.days button{padding:9px 0;background:#ebede7;border:0;color:var(--ink);font:13px ui-monospace,monospace}.days button[data-tone="2"]{background:#cadcba}.days button[data-tone="3"]{background:#83b4a2}.days button[data-tone="4"]{background:#295e55;color:white}.days button[aria-pressed=true]{outline:2px solid var(--rust);outline-offset:-2px}.duel{display:flex;overflow:hidden;border-radius:4px;margin:16px 0;height:21px;background:#c5cdc6}.duel i{background:var(--sea)}.duel b{background:#dc9873}.labels{justify-content:space-between}.replay{margin:15px 0}.action{background:var(--mint);border-color:var(--mint);color:var(--ink)}.axis{position:relative;height:80px;margin:24px 6px 0;background:repeating-linear-gradient(to right,#adbfb8 0 1px,transparent 1px 8.3333%);display:flex;align-items:center}.axis input{margin:0;position:relative;z-index:1}.answerline{border-left:3px solid var(--rust);position:absolute;height:100%;top:0}.game{max-width:710px}.game h2{font-size:44px}.game section{padding:20px 0}.game button{margin-top:12px}a{color:var(--sea)}footer{margin-top:30px;border-top:1px solid var(--rule);padding-top:12px} @media(max-width:720px){.layout{grid-template-columns:1fr;gap:0}nav{gap:0}nav button{padding:10px 8px}.days{grid-template-columns:repeat(7,1fr)}.stats{gap:12px 18px}.hero:after{opacity:.45}header small{font-size:12px}}
-</style><link rel="stylesheet" href="board.css"></head><body><main><header><strong><span class="mark" aria-hidden="true">◎</span> Maptappas</strong><div class="headmeta"><span id="members"></span><a href="https://maptap.gg/" target="_blank" rel="noopener">Play MapTap ↗</a></div></header><nav aria-label="Club views"></nav><div id="view"></div><footer><strong>Maptappas</strong><small id="synced"></small></footer></main>
+</style><link rel="stylesheet" href="board.css"></head><body><main><header><strong><span class="mark" aria-hidden="true">◎</span> Maptappas</strong><div class="headmeta"><span id="members"></span><a href="https://maptap.gg/" target="_blank" rel="noopener">Play MapTap ↗</a></div></header><nav aria-label="Club views"></nav><div id="view"></div><footer><strong>Maptappas · Club atlas</strong><small id="synced"></small></footer></main>
 <script src="scores.js"></script>
 <script>
 let data,players,firstDay,last,N,score;
@@ -28,8 +28,13 @@ const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
 const avg=a=>a.length?mean(a).toFixed(1):'—';
 const hist=(p,days)=>days.map(d=>score[d][p]).filter(Number.isFinite);
 const panel=document.querySelector('#view'), nav=document.querySelector('nav');
-const modes=['Standings','Player history','Rivalries','Practice','Moments'];
-let customPeriod=14;let mode=location.hash==='#globe'?4:0,day=last,period=1,player=0,rival=1,windowSize=30,detail=last,duelDay=last;
+const modes=['Standings','Player history','Rivalries','Practice','Moments','Group rematch'];
+let customPeriod=14;let mode=location.hash==='#rematch'?5:location.hash==='#globe'?4:0,day=last,period=1,player=0,rival=1,windowSize=30,detail=last,duelDay=last;
+const requestedDay=new URLSearchParams(location.search).get('day');
+if(requestedDay && /^\d{4}-\d{2}-\d{2}$/.test(requestedDay)){
+ const index=(Date.parse(requestedDay)-firstDay)/dayMillis;
+ if(Number.isInteger(index) && index>=0 && index<=last) day=index;
+}
 function options(a,current){return a.map(([v,t])=>'<option value="'+v+'" '+(v===current?'selected':'')+'>'+t+'</option>').join('')}
 function select(id,title,items,current){return '<label>'+title+' <select id="'+id+'">'+options(items,current)+'</select></label>'}
 function listen(id,event,fn){document.getElementById(id).addEventListener(event,fn)}
@@ -54,10 +59,11 @@ function club(){
  '<div class="layout"><section><div class="spread"><h2>Club standings</h2>'+select('period','Rank by',filters,period)+'</div>'+
  (period===0?'<p class="replay"><label>Trailing days <input id="customDays" type="number" min="1" max="'+N+'" value="'+customPeriod+'"></label></p>':'')+
  '<div class="colhead"><span>Rank / Player</span><span>'+(period===1?'Score':'Average')+'</span></div>'+tableRows+
- '<div class="replaybar"><label for="day">Puzzle replay <strong>'+date(day)+'</strong></label><input id="day" type="range" min="0" max="'+last+'" value="'+day+'"><div class="labels"><small>'+date(0)+'</small><small>'+date(last)+'</small></div></div></section>'+
+ '<article class="homeStory" id="homeStory"></article><div class="replaybar"><label for="day">Puzzle replay <strong>'+date(day)+'</strong></label><input id="day" type="range" min="0" max="'+last+'" value="'+day+'"><div class="labels"><small>'+date(0)+'</small><small>'+date(last)+'</small></div></div></section>'+
  '<aside><h2>Club notebook</h2><button id="openAtlas">Explore the globe</button><div class="noteline"><h3>Full house</h3><b>'+played.length+' / '+players.length+'</b></div><div class="progress"><i style="width:'+100*played.length/players.length+'%"></i></div><p class="strap">'+(played.length===players.length?'Everyone played this puzzle.':'Still to play · '+daily.filter(r=>!r.n).map(r=>r.name).join(', '))+'</p>'+
  '<div class="noteline"><h3>Weekly high</h3><b>'+(week[0]?.v??'—')+'</b></div><small>'+(week[0]?players[week[0].p]+' · '+date(week[0].d):'No scores this week')+'</small>'+
  '<div class="noteline"><h3>Weekly low</h3><b>'+(week.at(-1)?.v??'—')+'</b></div><small>'+(week.length?players[week.at(-1).p]+' · '+date(week.at(-1).d):'No scores this week')+'</small></aside></div>';
+ addHighlight();
  listen('openAtlas','click',()=>{mode=4;render();document.getElementById('roundAtlas').scrollIntoView()});
  choose('period',v=>period=v);if(period===0)listen('customDays','change',e=>{customPeriod=Math.min(N,Math.max(1,Math.round(+e.target.value||1)));render();document.getElementById('customDays').focus()});listen('day','change',e=>{day=+e.target.value;render();document.getElementById('day').focus()});
  panel.querySelectorAll('[data-player]').forEach(b=>b.onclick=()=>openProfile(+b.dataset.player,day));
@@ -78,13 +84,13 @@ function duels(){
  const days=seq(last,windowSize).filter(d=>score[d][player]!==null&&score[d][rival]!==null);
  const gap=d=>score[d][player]-score[d][rival],w=days.filter(d=>gap(d)>0).length,l=days.filter(d=>gap(d)<0).length,t=days.length-w-l;
  if(!days.length){
-  panel.innerHTML=hero('Head to head',players[player]+' vs '+players[rival],'No shared puzzles in this period.')+select('first','Player',players.map((n,i)=>[i,n]),player)+select('second','Rival',players.flatMap((n,i)=>i===player?[]:[[i,n]]),rival)+select('range','Period',[[7,'7 days'],[30,'30 days'],[N,'Season']],windowSize);
+  panel.innerHTML=hero('Head to head',players[player]+' vs '+players[rival],'No shared puzzles in this period.')+select('first','Player',players.map((n,i)=>[i,n]),player)+select('second','Rival',players.flatMap((n,i)=>i===player?[]:[[i,n]]),rival)+select('range','Period',[[1,'Latest puzzle'],[7,'7 days'],[30,'30 days'],[N,'Season']],windowSize);
   choose('first',v=>player=v);choose('second',v=>rival=v);choose('range',v=>windowSize=v);return;
  }
  const closest=days.reduce((a,b)=>Math.abs(gap(a))<=Math.abs(gap(b))?a:b);
  if(!days.includes(duelDay))duelDay=days.at(-1);
  panel.innerHTML=hero('Head to head',players[player]+' vs '+players[rival],w===l?'Level on wins across '+days.length+' shared puzzles.':players[w>l?player:rival]+' leads by '+Math.abs(w-l)+' wins across '+days.length+' shared puzzles.')+
- '<section class="row">'+select('first','Player',players.map((n,i)=>[i,n]),player)+select('second','Rival',players.flatMap((n,i)=>i===player?[]:[[i,n]]),rival)+select('range','Period',[[7,'7 days'],[30,'30 days'],[N,'Season']],windowSize)+'</section><h2>Wins on shared puzzles</h2><div class="duel"><i style="width:'+100*w/days.length+'%"></i><b style="width:'+100*l/days.length+'%"></b></div><div class="labels"><strong>'+players[player]+' · '+w+' wins</strong><span>'+t+' ties</span><strong>'+players[rival]+' · '+l+' wins</strong></div><section class="box"><h3>Closest finish · '+date(closest)+'</h3><p>'+score[closest][player]+' to '+score[closest][rival]+' · '+Math.abs(gap(closest))+' points apart.</p><button id="closest">Replay closest finish</button></section><section>'+select('duelday','Inspect a shared puzzle',days.slice().reverse().map(d=>[d,date(d)]),duelDay)+'<div class="stats"><div><b>'+score[duelDay][player]+'</b>'+players[player]+'</div><div><b>'+score[duelDay][rival]+'</b>'+players[rival]+'</div></div></section>';
+ '<section class="row">'+select('first','Player',players.map((n,i)=>[i,n]),player)+select('second','Rival',players.flatMap((n,i)=>i===player?[]:[[i,n]]),rival)+select('range','Period',[[1,'Latest puzzle'],[7,'7 days'],[30,'30 days'],[N,'Season']],windowSize)+'</section><h2>Wins on shared puzzles</h2><div class="duel"><i style="width:'+100*w/days.length+'%"></i><b style="width:'+100*l/days.length+'%"></b></div><div class="labels"><strong>'+players[player]+' · '+w+' wins</strong><span>'+t+' ties</span><strong>'+players[rival]+' · '+l+' wins</strong></div><section class="box"><h3>Closest finish · '+date(closest)+'</h3><p>'+score[closest][player]+' to '+score[closest][rival]+' · '+Math.abs(gap(closest))+' points apart.</p><button id="closest">Replay closest finish</button></section><section>'+select('duelday','Inspect a shared puzzle',days.slice().reverse().map(d=>[d,date(d)]),duelDay)+'<div class="stats"><div><b>'+score[duelDay][player]+'</b>'+players[player]+'</div><div><b>'+score[duelDay][rival]+'</b>'+players[rival]+'</div></div></section>';
  choose('first',v=>player=v);choose('second',v=>rival=v);choose('range',v=>windowSize=v);choose('duelday',v=>duelDay=v);listen('closest','click',()=>{duelDay=closest;duels();document.getElementById('duelday').focus()});
 }
 const cities=[['Cape Town',-33.9],['Oslo',59.9],['Quito',-.2],['Tokyo',35.7],['Melbourne',-37.8],['Lima',-12],['Reykjavík',64.1],['Nairobi',-1.3],['Singapore',1.4],['Helsinki',60.2],['Santiago',-33.4],['Seoul',37.6]];
@@ -100,7 +106,7 @@ function game(){
  listen('pin','input',e=>{guess=+e.target.value;document.getElementById('angle').textContent=lat(guess)});
  listen('submit','click',()=>{if(locked){round++;guess=0;locked=false}else{total+=Math.max(0,Math.round(100-Math.abs(answer-guess)*2));locked=true}game();document.getElementById(locked?'submit':round===3?'again':'pin').focus()});
 }
-function render(){stopFlight();nav.innerHTML=modes.map((v,i)=>'<button aria-pressed="'+(i===mode)+'">'+v+'</button>').join('');[...nav.children].forEach((b,i)=>b.onclick=()=>{mode=i;render();nav.children[i].focus()});[club,profile,duels,game,moments][mode]()}
+function render(){stopFlight();nav.innerHTML=modes.map((v,i)=>'<button aria-pressed="'+(i===mode)+'">'+v+'</button>').join('');[...nav.children].forEach((b,i)=>b.onclick=()=>{mode=i;render();nav.children[i].focus()});[club,profile,clubRecords,practiceMisses,moments,rematch][mode]()}
 function showSync(){
 document.querySelector('#members').textContent=players.length+' players';
 document.querySelector('#synced').textContent='Synced '+new Date(data.updated_at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles',timeZoneName:'short'});
@@ -133,12 +139,20 @@ async function checkForScores(){
   if(momentPeriod===oldN)momentPeriod=N;
   player=Math.max(0,players.indexOf(oldPlayers[player]));
   rival=Math.max(0,players.indexOf(oldPlayers[rival]));
+  try {
+    const response=await fetch('edition.js?rev='+encodeURIComponent(revision),{cache:'no-store'});
+    const content=response.ok?await response.text():'';
+    if(content.startsWith('window.clubEdition = ')) window.clubEdition=JSON.parse(content.slice(21));
+  } catch {}
   showSync();
-  if(mode!==3)render();
+  if(mode!==3 && mode!==5)render();
  }catch{ /* Keep the displayed results on a failed or incomplete refresh. */ }
  finally{checking=false}
 }
+
+
+
 setInterval(checkForScores,60000);
 document.addEventListener('visibilitychange',checkForScores);
 window.addEventListener('pageshow',checkForScores);
-</script><script src="atlas/d3.min.js"></script><script src="atlas/land.js"></script><script src="atlas/replay.js"></script><script src="moments.js"></script><script>render();</script></body></html>
+</script><script src="atlas/d3.min.js"></script><script src="atlas/land.js"></script><script src="atlas/relief.js"></script><script src="atlas/replay.js"></script><script src="moments.js"></script><script src="recap.js"></script><script src="edition.js"></script><script src="review.js"></script><script src="rematch.js"></script><script>render();</script></body></html>

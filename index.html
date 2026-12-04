@@ -75,9 +75,8 @@ function club(){
  '<div class="noteline"><h3>Weekly high</h3><b>'+(week[0]?.v??'—')+'</b></div><small>'+(week[0]?players[week[0].p]+' · '+date(week[0].d):'No scores this week')+'</small>'+
  '<div class="noteline"><h3>Weekly low</h3><b>'+(week.at(-1)?.v??'—')+'</b></div><small>'+(week.length?players[week.at(-1).p]+' · '+date(week.at(-1).d):'No scores this week')+'</small></aside></div>';
  if(deliveryEnabled&&played.length){
-  const current=new Map(played.map(r=>[r.name,r.value]));
-  stopScoreDelivery=playScoreDelivery(panel,played,deliveryPrevious,()=>{
-   writeScoreDeliveryLedger(deliveryKey,current);
+  stopScoreDelivery=playScoreDelivery(panel,played,deliveryPrevious,player=>{
+   writeScoreDeliveryLedger(deliveryKey,new Map([[player.name,player.value]]));
   });
  }
  addHighlight();

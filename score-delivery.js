@@ -1,21 +1,23 @@
 const SCORE_DELIVERY_STORAGE_KEY = 'maptappas.score-deliveries.v1';
+let sessionDeliveryLedger = {};
 
 function readScoreDeliveryLedger() {
   try {
     const raw = localStorage.getItem(SCORE_DELIVERY_STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    return parsed && typeof parsed === 'object' ? parsed : sessionDeliveryLedger;
   } catch {
-    return {};
+    return sessionDeliveryLedger;
   }
 }
 
 function writeScoreDeliveryLedger(dayKey, scores) {
+  const ledger = readScoreDeliveryLedger();
+  ledger[dayKey] = {...ledger[dayKey], ...Object.fromEntries(scores)};
+  const keep = Object.keys(ledger).sort().slice(-45);
+  sessionDeliveryLedger = Object.fromEntries(keep.map(day => [day, ledger[day]]));
   try {
-    const ledger = readScoreDeliveryLedger();
-    ledger[dayKey] = Object.fromEntries(scores);
-    const keep = Object.keys(ledger).sort().slice(-45);
-    localStorage.setItem(SCORE_DELIVERY_STORAGE_KEY, JSON.stringify(Object.fromEntries(keep.map(day => [day, ledger[day]]))));
+    localStorage.setItem(SCORE_DELIVERY_STORAGE_KEY, JSON.stringify(sessionDeliveryLedger));
   } catch {
     // A private browsing context can deny localStorage. The board still works for the session.
   }
@@ -111,41 +113,59 @@ function drawMapGoblin(ctx, x, ground, stride, walking, placing, retreating) {
   }
 }
 
-function playScoreDelivery(panel, played, previous, onComplete = () => {}) {
+function playScoreDelivery(panel, played, previous, onDelivered = () => {}) {
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const noop = () => {};
+  const changed = played.filter(player => previous?.get(player.name) !== player.value);
+  const rowFor = player => panel.querySelector('.scoreline[data-player="' + player.p + '"]');
   if (!played.length || reduceMotion.matches || typeof Element.prototype.animate !== 'function') {
-    onComplete();
+    changed.forEach(player => {
+      const row = rowFor(player);
+      delete row.dataset.pending;
+      row.querySelector('.score-award')?.removeAttribute('hidden');
+      onDelivered(player);
+    });
     return noop;
   }
 
-  const changed = played.filter(player => previous?.get(player.name) !== player.value);
-  if (!changed.length) {
-    onComplete();
-    return noop;
-  }
+  if (!changed.length) return noop;
   const [leader, runnerUp] = played;
   const oldLeader = Math.max(-Infinity, ...(previous?.values() ?? []));
   const takesLead = Boolean(previous && runnerUp && leader.value > runnerUp.value && changed.includes(leader)
     && previous.has(runnerUp.name) && previous.get(leader.name) !== oldLeader);
   const goblin = takesLead ? leader : changed.find(player => player.value >= 930);
-  const pigeon = changed.findLast(player => player.value < 880 && player !== goblin);
-  const featured = new Set([goblin?.name, pigeon?.name]);
-  const ordinary = changed.filter(player => !featured.has(player.name));
-  if (!goblin && !pigeon && !ordinary.length) {
-    onComplete();
-    return noop;
-  }
-
   const list = panel.querySelector('.score-list');
   const rows = Array.from(list.querySelectorAll('.scoreline'));
   const live = panel.querySelector('#revealStatus');
   const deliveries = [];
   let frame, start;
-  const rowFor = player => rows.find(row => Number(row.dataset.player) === player.p);
   const clamp = value => Math.min(1, Math.max(0, value));
   const ease = value => value * value * (3 - 2 * value);
   const animations = [];
+  const displayed = new Map(played.map(player => [rowFor(player), player.value]));
+
+  function orderRows(animated) {
+    const positions = animated ? rows.map(row => row.getBoundingClientRect().top) : [];
+    animations.splice(0).forEach(animation => animation.cancel());
+    const focused = document.activeElement;
+    const ordered = rows.slice().sort((a, b) =>
+      (displayed.get(b) ?? -1) - (displayed.get(a) ?? -1) || Number(a.dataset.player) - Number(b.dataset.player));
+    ordered.forEach((row, index) => {
+      const value = displayed.get(row);
+      const rank = value == null ? '' : String(ordered.findIndex(other => displayed.get(other) === value) + 1);
+      row.dataset.rank = rank;
+      row.querySelector('.rank').textContent = rank || '–';
+      if (list.children[index] !== row) list.insertBefore(row, list.children[index]);
+    });
+    if (rows.includes(focused) && document.activeElement !== focused) focused.focus({preventScroll: true});
+    if (!animated) return;
+    const shifts = rows.map((row, i) => positions[i] - row.getBoundingClientRect().top);
+    rows.forEach((row, i) => {
+      if (shifts[i]) animations.push(row.animate(
+        [{transform: 'translateY(' + shifts[i] + 'px)'}, {transform: 'translateY(0)'}],
+        {duration: 700, easing: 'cubic-bezier(.2,.72,.3,1)'}));
+    });
+  }
 
   function deliver(player, bird, promote, offset) {
     const row = rowFor(player);
@@ -165,20 +185,16 @@ function playScoreDelivery(panel, played, previous, onComplete = () => {}) {
     const parcel = stage.querySelector('.delivery-parcel');
     parcel.textContent = player.value;
     const canvas = stage.querySelector('canvas'), ctx = canvas?.getContext('2d');
-    if (!bird && !ctx) return;
+    if (!bird && !ctx) {
+      delete row.dataset.pending;
+      row.querySelector('.score-award')?.removeAttribute('hidden');
+      onDelivered(player);
+      return;
+    }
     const birdIcon = stage.querySelector('.delivery-pigeon');
-    const dock = promote ? rows[1] : row;
-    const otherRanked = rows.filter(other => other !== row && other.dataset.rank);
-    const ranks = promote ? otherRanked.map(other => other.querySelector('.rank')) : [];
-    const slot = promote ? otherRanked.findLast(other => Number(other.querySelector('.score-value').textContent) >= (before ?? -Infinity)) : null;
     let landed = false;
 
-    if (promote) {
-      slot?.after(row);
-      const oldValues = played.filter(result => result !== player).map(result => result.value);
-      ranks.forEach((rank, i) => {rank.textContent = oldValues.indexOf(oldValues[i]) + 1});
-      row.querySelector('.rank').textContent = '–';
-    }
+    displayed.set(row, before);
     row.dataset.incoming = '';
     score.textContent = before ?? '—';
     if (bannerScore) bannerScore.textContent = before ?? '—';
@@ -195,34 +211,23 @@ function playScoreDelivery(panel, played, previous, onComplete = () => {}) {
       delete row.dataset.pending;
       row.querySelector('.score-award')?.removeAttribute('hidden');
       score.textContent = player.value;
+      displayed.set(row, player.value);
+      orderRows(animated);
       if (bannerScore) bannerScore.textContent = player.value;
       if (promote) {
         bannerTitle.textContent = finalTitle;
         bannerStory.textContent = finalStory;
-        const positions = animated ? rows.map(other => other.getBoundingClientRect().top) : [];
-        const refocus = document.activeElement === row;
-        list.prepend(row);
-        rows.forEach(other => {if (other.dataset.rank) other.querySelector('.rank').textContent = other.dataset.rank});
-        if (refocus) row.focus({preventScroll: true});
-        if (animated) {
-          const shifts = rows.map((other, i) => positions[i] - other.getBoundingClientRect().top);
-          rows.forEach((other, i) => {
-            const change = other === row
-              ? [{opacity: .65, transform: 'translateY(-9px)'}, {opacity: 1, transform: 'translateY(0)'}]
-              : [{transform: 'translateY(' + shifts[i] + 'px)'}, {transform: 'translateY(0)'}];
-            if (other === row || shifts[i]) animations.push(other.animate(change, {duration: 700, easing: 'cubic-bezier(.2,.72,.3,1)'}));
-          });
-        }
       }
       if (animated) {
         row.classList.add('score-stamped');
         live.textContent = player.name + ' scored ' + player.value + (promote ? ' and takes first place.' : '.');
+        onDelivered(player);
       }
     }
 
-    const travelTime = bird ? 2300 : 5050;
+    const travelTime = bird ? 2300 : player === goblin ? 5050 : 1900;
     const dropTime = bird ? 360 : 670;
-    const departTime = bird ? 400 : 1250;
+    const departTime = bird ? 400 : 950;
     deliveries.push({
       land,
       stage,
@@ -235,7 +240,7 @@ function playScoreDelivery(panel, played, previous, onComplete = () => {}) {
           stage.remove();
           return false;
         }
-        const activeRow = landed ? row : dock;
+        const activeRow = promote && !landed ? list.firstElementChild : row;
         const dest = activeRow.querySelector('.score-value');
         const width = list.clientWidth, height = activeRow.offsetHeight;
         const target = dest.offsetLeft + dest.offsetWidth / 2;
@@ -246,17 +251,21 @@ function playScoreDelivery(panel, played, previous, onComplete = () => {}) {
         const travel = ease(clamp(time / travelTime));
         const placing = ease(clamp((time - travelTime) / dropTime));
         const leaving = ease(clamp((time - touchDown) / departTime));
-        const approach = bird ? target + 38 : target - 64;
+        const approach = bird ? target : target - 64;
         const origin = bird ? width + 60 : -70;
+        const turn = width * .52;
+        const birdX = travel < .5
+          ? origin + (turn - origin) * travel * 2
+          : turn + (approach - turn) * (travel - .5) * 2;
         const x = leaving
           ? approach + leaving * (bird ? width + 40 - approach : -60 - approach)
-          : origin + (approach - origin) * travel;
-        const parcelX = (bird ? x - 32 : x + 45) + placing * (bird ? -6 : 19);
+          : bird ? birdX : origin + (approach - origin) * travel;
+        const parcelX = x + (bird ? 12 * (1 - placing) : 45 + placing * 19);
         const parcelY = middle - (bird ? 20 * (1 - placing) : 5 * (1 - placing));
         parcel.style.transform = 'translate(' + parcelX + 'px,' + parcelY + 'px) translate(-50%,-50%) scale(' + (1 - placing * .27) + ')';
         parcel.style.opacity = landed ? '0' : '1';
         if (bird) {
-          birdIcon.style.transform = 'translate(' + x + 'px,' + (middle - 46 + Math.sin(time / 155) * 5) + 'px) scaleX(' + (landed ? 1 : -1) + ')';
+          birdIcon.style.transform = 'translate(' + (x - 15) + 'px,' + (middle - 30 + Math.sin(time / 155) * 5) + 'px) scaleX(' + (travel < .5 ? 1 : -1) + ')';
         } else {
           const ratio = Math.min(2, devicePixelRatio || 1);
           const pixels = Math.round(width * ratio), lines = Math.round(height * ratio);
@@ -275,27 +284,30 @@ function playScoreDelivery(panel, played, previous, onComplete = () => {}) {
   }
 
   if (goblin) deliver(goblin, false, takesLead, 650);
-  if (pigeon) deliver(pigeon, true, false, goblin ? 6400 : 650);
-  ordinary.forEach((player, index) => deliver(player, false, false, 650 + index * 1200));
+  changed.filter(player => player !== goblin).forEach((player, index) => {
+    deliver(player, player.value < 880, false, 650 + index * 900 + (takesLead ? 5720 : 0));
+  });
+  orderRows(false);
   let active = deliveries;
   function tick(now) {
     start ??= now;
     active = active.filter(delivery => delivery.draw(now - start));
     if (active.length) frame = requestAnimationFrame(tick);
-    else {
-      reduceMotion.removeEventListener('change', stop);
-      onComplete();
-    }
+    else reduceMotion.removeEventListener('change', settleWithoutMotion);
   }
   function stop() {
     cancelAnimationFrame(frame);
-    reduceMotion.removeEventListener('change', stop);
+    reduceMotion.removeEventListener('change', settleWithoutMotion);
     deliveries.forEach(({land, stage}) => {land(false);stage.remove()});
     animations.forEach(animation => animation.cancel());
   }
+  function settleWithoutMotion() {
+    stop();
+    changed.forEach(onDelivered);
+  }
   if (active.length) {
     frame = requestAnimationFrame(tick);
-    reduceMotion.addEventListener('change', stop);
+    reduceMotion.addEventListener('change', settleWithoutMotion);
   }
   return stop;
 }

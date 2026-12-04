@@ -15,6 +15,29 @@ await nav('Practice');await page.locator('#practiceMap').waitFor();assert(await 
 await nav('Moments');await page.locator('[aria-label="Zoom in"]').click();assert.equal(await page.locator('.atlasZoom output').innerText(),'2×');
 await nav('Group rematch');await page.getByRole('heading',{name:'Group rematch'}).waitFor();assert.match(await page.locator('#rematchBoard').innerText(),/Gibraltar|rematch/i);
 await page.goto(url+'?day=2026-12-01#homeStory',{waitUntil:'domcontentloaded'});await page.locator('#homeStory').waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);
-console.log('Passed mobile standings, history, rivalry, globe zoom, practice, archive recap and two independent rematch browsers.');
+const deliveryPage=await ctx.newPage();
+const fixtureDay='2026-12-03';
+const fixture={
+  updated_at:'2026-12-03T16:00:00.000Z',
+  players:['Jefewolons','catesby','ScooterMcgavin913'],
+  scores:[{player:'Jefewolons',date:fixtureDay,score:948,rounds:[]}]
+};
+await deliveryPage.addInitScript(()=>localStorage.setItem('maptappas.score-deliveries.v1', JSON.stringify({'2026-12-03':{'Jefewolons':948}})));
+await deliveryPage.route(/\/scores\.js(?:\?|$)/, route=>route.fulfill({contentType:'application/javascript',body:'window.clubData = '+JSON.stringify(fixture)}));
+await deliveryPage.route(/\/revision\.json(?:\?|$)/, route=>route.fulfill({json:fixture.updated_at}));
+await deliveryPage.goto(url,{waitUntil:'domcontentloaded'});
+await deliveryPage.waitForLoadState('load');
+await deliveryPage.waitForFunction(()=>!checking);
+assert.equal(await deliveryPage.locator('.score-delivery').count(),0);
+fixture.updated_at='2026-12-03T16:01:00.000Z';
+for(const player of fixture.players.slice(1)) fixture.scores.push({player,date:fixtureDay,score:864,rounds:[]});
+await deliveryPage.evaluate(()=>checkForScores());
+assert.equal(await deliveryPage.locator('.delivery-pigeon').count(),2);
+assert.equal(await deliveryPage.locator('[data-award="Wrong way"]:visible').count(),0);
+await deliveryPage.locator('[data-award="Wrong way"]:visible').nth(1).waitFor({timeout:10000});
+const seen=await deliveryPage.evaluate(()=>JSON.parse(localStorage.getItem('maptappas.score-deliveries.v1'))['2026-12-03']);
+assert.equal(seen.catesby,864);
+assert.equal(seen.ScooterMcgavin913,864);
+console.log('Passed mobile views, archive recap, and live deliveries for two newly fetched scores.');
 } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

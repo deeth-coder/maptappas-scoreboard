@@ -37,9 +37,13 @@ async function main() {
           {role:'user',content:JSON.stringify({result:award.fact,premise:award.quip,day,round:award.replayKey,context:award.context,priorCaptions:[...usedQuips].slice(-18),instruction:attempt?'The previous attempt was too close to a prior caption. Rebuild it around a different object and consequence.':''})}]})});
       if(!result.ok)throw Error('Commentary model returned '+result.status);
       const raw=(await result.json()).choices[0].message.content.trim();
-      const line=raw.replace(/\s+/g,' ').trim();
-      const usable=line.length>=55 && line.length<=560 && /[.!?][”"]?$/.test(line) && !/[0-9…]|\.\.|as an AI/i.test(line) && !usedQuips.has(line.toLowerCase().replace(/\s+/g,' ').trim());
-      if(usable)usedQuips.add(line.toLowerCase().replace(/\s+/g,' ').trim());else line='';
+      const candidate=raw.replace(/\s+/g,' ').trim();
+      const normalized=candidate.toLowerCase();
+      const usable=candidate.length>=55 && candidate.length<=560 && /[.!?][”"]?$/.test(candidate) && !/[0-9…]|\.\.|as an AI/i.test(candidate) && !usedQuips.has(normalized);
+      if(usable){
+        line=candidate;
+        usedQuips.add(normalized);
+      }
       }
       quips.push(line||award.quip+' The archive has issued a distinct supplemental citation for '+day+' round '+award.replayKey.split('/').at(-1)+'.');
     }

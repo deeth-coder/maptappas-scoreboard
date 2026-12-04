@@ -42,25 +42,7 @@ function choose(id,fn){listen(id,'change',e=>{fn(+e.target.value);render();docum
 function hero(k,t,p){return '<div class="hero"><small>'+k+'</small><h1>'+t+'</h1><p>'+p+'</p></div>'}
 function ranked(days){return players.map((name,p)=>{const a=hist(p,days);return {name,p,n:a.length,value:a.length?mean(a):null}}).sort((a,b)=>(b.value??-1)-(a.value??-1))}
 function openProfile(p,d){player=p;detail=d;if(d<N-windowSize)windowSize=N;mode=1;render();panel.querySelector('select').focus()}
-function revealScores(){
- const button=document.getElementById('revealScores'),status=document.getElementById('revealStatus');
- if(!status)return;
- const rows=[...panel.querySelectorAll('.scoreline[data-reveal-value]')];
- const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- if(button)button.disabled=true; status.dataset.live='true'; status.textContent='The score courier is taking the scenic route.';
- const finish=()=>{if(button)button.disabled=false;status.textContent='Delivery complete. Please direct complaints to the map.';delete status.dataset.live};
- rows.forEach((row,i)=>{
-  const strong=row.querySelector('strong'),target=Number(row.dataset.revealValue),final=target.toString();
-  const deliver=()=>{row.dataset.revealing='true';const flavor=target>=930?'goblinBadge':target<880?'pigeonBadge':'';const rank=i===0?'rankSteal':'';status.textContent=rank?'The crown has been stolen.':flavor==='goblinBadge'?'A map goblin delivered a precision badge.':flavor==='pigeonBadge'?'A wrong-way homing pigeon delivered a badge.':'The courier delivered another respectable result.';row.classList.add(flavor,rank);if(rank){rows.slice(1).forEach(other=>other.classList.add('rankPushed'));setTimeout(()=>rows.slice(1).forEach(other=>other.classList.remove('rankPushed')),2100)}const badge=rank&&flavor==='goblinBadge'?'<span class="scoreBadge stealBadgeText" aria-label="Rank stolen and precision badge">👺 STOLEN · ✦ PRECISION</span>':flavor==='goblinBadge'?'<span class="scoreBadge goblinBadgeText" aria-label="Map goblin precision badge">👺 MAP GOBLIN · PRECISION</span>':flavor==='pigeonBadge'?'<span class="scoreBadge pigeonBadgeText" aria-label="Wrong way homing pigeon badge">🕊️ WRONG WAY</span>':rank?'<span class="scoreBadge stealBadgeText" aria-label="Rank stolen badge">↗ STOLEN</span>':'';const creature=flavor==='goblinBadge'?'<span class="scoreCreature goblinCreature" aria-label="Animated 3D map goblin"><span class="goblin3d" aria-hidden="true"><i class="goblinHead"></i><i class="goblinBody"></i><i class="goblinFoot goblinFootA"></i><i class="goblinFoot goblinFootB"></i></span></span>':flavor==='pigeonBadge'?'<span class="scoreCreature pigeonCreature" aria-label="Animated wrong-way homing pigeon">🕊️</span>':'';row.insertAdjacentHTML('beforeend','<span class="scoreCourier" aria-hidden="true"></span>'+creature+badge);
-   if(reduced){strong.textContent=final;setTimeout(()=>delete row.dataset.revealing,260);return}
-   const started=performance.now(),duration=520;
-   const tick=now=>{const progress=Math.min(1,(now-started)/duration),ease=1-Math.pow(1-progress,3);strong.textContent=Math.round(target*ease);if(progress<1)requestAnimationFrame(tick);else{strong.textContent=final;setTimeout(()=>delete row.dataset.revealing,260)}};
-   requestAnimationFrame(tick);
-  };
-  setTimeout(deliver,reduced?i*90:i*1100);
- });
- setTimeout(finish,reduced?rows.length*90+300:rows.length*1100+2600);
-}
+let stopScoreDelivery=()=>{};
 function club(){
  const daily=ranked([day]), rows=ranked(seq(day,period===0?customPeriod:period)),played=daily.filter(r=>r.n),lead=played[0],gap=played.length>1?lead.value-played[1].value:0;
  const weekdays=seq(day,((puzzleDate(day).getUTCDay()+6)%7)+1);
@@ -72,23 +54,28 @@ function club(){
   const rank=r.n?1+rows.findIndex(x=>x.value===r.value):null;
   const past=hist(r.p,seq(day-1,7)), delta=r.n&&past.length?r.value-mean(past):null;
   const note=period===1&&delta!==null?(delta>=0?'+':'')+delta.toFixed(1)+' vs prior 7-day avg.':period===1?'No prior comparison':r.n+' games in period';
-  return '<button class="scoreline" data-player="'+r.p+'" aria-label="Open '+r.name+' history"><span class="rank">'+(rank??'–')+'</span><span><b>'+r.name+'</b><small>'+(r.n?note:'Awaiting a score')+'</small></span><strong class="'+(r.n?'':'pending')+'">'+(r.n?(period===1?r.value:r.value.toFixed(1)):'Pending')+'</strong></button>';
+  const award=period===1&&r.n?(r.value>=930?'Precision':r.value<880?'Wrong way':''):'';
+  return '<button class="scoreline" data-player="'+r.p+'" data-rank="'+(rank??'')+'" aria-label="Open '+r.name+' history" aria-describedby="standing-score-'+r.p+'">'+
+   '<span class="rank">'+(rank??'–')+'</span><span class="score-player"><b>'+r.name+'</b><span class="score-details"><small>'+(r.n?note:'Awaiting a score')+'</small>'+
+   (award?'<span class="score-award" data-award="'+award+'">'+award+'</span>':'')+'</span></span>'+
+   '<strong id="standing-score-'+r.p+'" class="score-value'+(r.n?'':' pending')+'">'+(r.n?(period===1?r.value:r.value.toFixed(1)):'—')+'</strong></button>';
  }).join('');
  panel.innerHTML='<div class="hero daily"><div><small>'+date(day,true)+' · Daily race</small><h1>'+title+'</h1><p>'+story+'</p></div><div class="bigscore"><b>'+(lead?.value??'—')+'</b><small>points / 1,000</small></div></div>'+
- '<div class="layout"><section><div class="spread"><h2>Club standings</h2>'+select('period','Rank by',filters,period)+'</div>'+
+ '<div class="layout standings-layout"><section><div class="spread standings-toolbar"><h2>Club standings</h2>'+select('period','Rank by',filters,period)+'</div>'+
  (period===0?'<p class="replay"><label>Trailing days <input id="customDays" type="number" min="1" max="'+N+'" value="'+customPeriod+'"></label></p>':'')+
- '<div class="colhead"><span>Rank / Player</span><span>'+(period===1?'Score':'Average')+'</span></div>'+tableRows+
+ '<div class="standings-card"><div class="colhead"><span>Player</span><span>'+(period===1?'Score':'Average')+'</span></div><div class="score-list">'+tableRows+'</div><span class="sr" role="status" id="revealStatus"></span></div>'+
  '<article class="homeStory" id="homeStory"></article><div class="replaybar"><label for="day">Puzzle replay <strong>'+date(day)+'</strong></label><input id="day" type="range" min="0" max="'+last+'" value="'+day+'"><div class="labels"><small>'+date(0)+'</small><small>'+date(last)+'</small></div></div></section>'+
  '<aside><h2>Club notebook</h2><button id="openAtlas">Explore the globe</button><div class="noteline"><h3>Full house</h3><b>'+played.length+' / '+players.length+'</b></div><div class="progress"><i style="width:'+100*played.length/players.length+'%"></i></div><p class="strap">'+(played.length===players.length?'Everyone played this puzzle.':'Still to play · '+daily.filter(r=>!r.n).map(r=>r.name).join(', '))+'</p>'+
  '<div class="noteline"><h3>Weekly high</h3><b>'+(week[0]?.v??'—')+'</b></div><small>'+(week[0]?players[week[0].p]+' · '+date(week[0].d):'No scores this week')+'</small>'+
  '<div class="noteline"><h3>Weekly low</h3><b>'+(week.at(-1)?.v??'—')+'</b></div><small>'+(week.length?players[week.at(-1).p]+' · '+date(week.at(-1).d):'No scores this week')+'</small></aside></div>';
- if(period===1&&played.length){
-  const heading=panel.querySelector('.spread');
-  const controls=document.createElement('div');controls.className='revealControls';
-  controls.innerHTML='<p id="revealStatus" class="revealStatus" aria-live="polite">The courier is holding the latest scores.</p>';
-  heading.insertAdjacentElement('afterend',controls);
-  panel.querySelectorAll('.scoreline').forEach(row=>{const value=row.querySelector('strong');if(value&&!value.classList.contains('pending'))row.dataset.revealValue=value.textContent});
-  setTimeout(revealScores,450);
+ if(period===1&&day===last&&played.length){
+  const key=puzzleDate(day).toISOString().slice(0,10);
+  const current=new Map(played.map(r=>[r.name,r.value]));
+  const ledger=readScoreDeliveryLedger();
+  const previous=ledger[key]?new Map(Object.entries(ledger[key]).map(([name,value])=>[name,Number(value)])):null;
+  stopScoreDelivery=playScoreDelivery(panel,played,previous,()=>{
+   writeScoreDeliveryLedger(key,current);
+  });
  }
  addHighlight();
  listen('openAtlas','click',()=>{mode=4;render();document.getElementById('roundAtlas').scrollIntoView()});
@@ -133,7 +120,7 @@ function game(){
  listen('pin','input',e=>{guess=+e.target.value;document.getElementById('angle').textContent=lat(guess)});
  listen('submit','click',()=>{if(locked){round++;guess=0;locked=false}else{total+=Math.max(0,Math.round(100-Math.abs(answer-guess)*2));locked=true}game();document.getElementById(locked?'submit':round===3?'again':'pin').focus()});
 }
-function render(){stopFlight();nav.innerHTML=modes.map((v,i)=>'<button aria-pressed="'+(i===mode)+'">'+v+'</button>').join('');[...nav.children].forEach((b,i)=>b.onclick=()=>{mode=i;render();nav.children[i].focus()});[club,profile,clubRecords,practiceMisses,moments,rematch][mode]()}
+function render(){stopScoreDelivery();stopScoreDelivery=()=>{};stopFlight();nav.innerHTML=modes.map((v,i)=>'<button aria-pressed="'+(i===mode)+'">'+v+'</button>').join('');[...nav.children].forEach((b,i)=>b.onclick=()=>{mode=i;render();nav.children[i].focus()});[club,profile,clubRecords,practiceMisses,moments,rematch][mode]()}
 function showSync(){
 document.querySelector('#members').textContent=players.length+' players';
 document.querySelector('#synced').textContent='Synced '+new Date(data.updated_at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles',timeZoneName:'short'});
@@ -182,4 +169,4 @@ async function checkForScores(){
 setInterval(checkForScores,60000);
 document.addEventListener('visibilitychange',checkForScores);
 window.addEventListener('pageshow',checkForScores);
-</script><script src="atlas/d3.min.js"></script><script src="atlas/land.js"></script><script src="atlas/relief.js"></script><script src="atlas/replay.js"></script><script src="moments.js"></script><script src="recap.js"></script><script src="edition.js"></script><script src="review.js"></script><script src="rematch.js"></script><script>render();</script></body></html>
+</script><script src="atlas/d3.min.js"></script><script src="atlas/land.js"></script><script src="atlas/relief.js"></script><script src="atlas/replay.js"></script><script src="moments.js"></script><script src="recap.js"></script><script src="edition.js"></script><script src="review.js"></script><script src="rematch.js"></script><script src="score-delivery.js"></script><script>render();</script></body></html>

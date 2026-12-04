@@ -31,7 +31,7 @@ jobs:
       - name: Fetch roster and build board
         run: |
           mkdir site
-          cp -R index.html board.css moments.js recap.js edition.js review.js rematch.js atlas site/
+          cp -R index.html board.css moments.js recap.js edition.js review.js rematch.js score-delivery.js atlas site/
           python3 sync_scores.py --output site/scores.js
           python3 - <<'PY'
           import json
@@ -40,7 +40,7 @@ jobs:
           snapshot = json.loads(Path('site/scores.js').read_text().split(' = ', 1)[1])
           page = Path('site/index.html')
           html = page.read_text()
-          for asset in ('board.css', 'atlas/replay.js', 'atlas/relief.js', 'moments.js', 'scores.js', 'recap.js', 'edition.js', 'review.js', 'rematch.js'):
+          for asset in ('board.css', 'atlas/replay.js', 'atlas/relief.js', 'moments.js', 'scores.js', 'recap.js', 'edition.js', 'review.js', 'rematch.js', 'score-delivery.js'):
               version = os.environ['GITHUB_RUN_ID'] if asset in ('scores.js','edition.js') else os.environ['GITHUB_SHA']
               html = html.replace('"' + asset + '"', '"' + asset + '?v=' + version + '"')
           page.write_text(html)

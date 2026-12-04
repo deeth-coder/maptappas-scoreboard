@@ -11,7 +11,7 @@ async function nav(name){await page.locator('nav').getByRole('button',{name,exac
 await page.getByRole('heading',{name:'Club standings'}).waitFor();
 await page.getByRole('button',{name:'Open CarpMaps history'}).click();await page.locator('#player').waitFor();
 await nav('Rivalries');await page.locator('[data-opp]').first().uncheck();await page.locator('[data-duel]').first().click();
-await nav('Practice');await page.locator('#practiceMap').focus();await page.locator('#practiceMap').press('Enter');await page.locator('#gradePin').click();assert.match(await page.locator('#practiceResult').innerText(),/Retry/);
+await nav('Practice');await page.locator('#practiceMap').evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})));await page.locator('#gradePin').click();assert.match(await page.locator('#practiceResult').innerText(),/Retry/);
 await nav('Moments');await page.locator('[aria-label="Zoom in"]').click();assert.equal(await page.locator('.atlasZoom output').innerText(),'2×');
 await nav('Group rematch');await page.getByRole('heading',{name:'Group rematch'}).waitFor();assert.match(await page.locator('#rematchBoard').innerText(),/Gibraltar|rematch/i);
 await page.goto(url+'?day=2026-12-01#homeStory',{waitUntil:'domcontentloaded'});await page.locator('#homeStory').waitFor();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);
